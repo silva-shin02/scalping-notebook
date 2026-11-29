@@ -10518,8 +10518,8 @@ function EntryLogViewBody(_ref_elv2, legacy, setLegacy) {
           var _aa = _ai(r);
           var isEnt = _elIsEntered(s, item);
           // 4状態の内訳は除外(被り)に関係なく数える＝「その期間に何回どう判断したか」の記録なので
+          if (_elIsReview(s)) review++;   // 2026-11-29f 要審議は4択と別の印＝別に数える（下の内訳とは重なる）
           if (_elIsThru(s)) thru++;
-          else if (_elIsReview(s)) review++;
           else if (isEnt) entered++;
           // 2026-08-18 「理由なし」は _snSkipHasReason（app-05）で判定＝選択肢(skipReasons)だけの記録を理由なしに数えない。
           else if (String(r.date || "") < _EL_MISS_ANA_SINCE) { }   // 2026-11-29 見逃し（旧 見送り）は12/1以降の記録だけ数える
@@ -10538,7 +10538,7 @@ function EntryLogViewBody(_ref_elv2, legacy, setLegacy) {
               realAll += rv; realAllCnt++;
               if (fin != null) { theo += Math.round(fin * _mulOf(r)); realM += rv; n++; }
             }
-          } else if (_snIsSkipRec(s, item) && !_elIsReview(s) && fin != null && String(r.date || "") >= _EL_MISS_ANA_SINCE) {   // 見逃しコストは12/1以降だけ   // 見送り＋要審議(2026-10-18)は内訳どおり要審議側＝見送りコストに入れない
+          } else if (_snIsSkipRec(s, item) && fin != null && String(r.date || "") >= _EL_MISS_ANA_SINCE) {   // 見逃しコストは12/1以降だけ   // 見送り＋要審議(2026-10-18)は内訳どおり要審議側＝見送りコストに入れない
             var v = Math.round(fin * _mulOf(r));
             if (s.missed === true) { misCost += v; misCostN++; if (v > 0) misBad++; else if (v < 0) misGood++; }
             else { skipCost += v; skipCostN++;
@@ -10739,7 +10739,7 @@ function EntryLogViewBody(_ref_elv2, legacy, setLegacy) {
               })))));
         };
         // ③判断の精度
-        var skipRs = rs.filter(function(r) { return _snIsSkipRec(r.signal, r.item) && !_elIsReview(r.signal); });
+        var skipRs = rs.filter(function(r) { return _snIsSkipRec(r.signal, r.item); });
         var sk = { n: 0, sum: 0, good: 0, bad: 0 };
         skipRs.forEach(function(r) { if (_elCollExcluded(data, r, _collScope)) return; var a = _ai(r), fp = _elHoldFinalParts(r.signal, a.alpha, a.cutLine); if (!fp || fp.main == null) return; sk.n++; sk.sum += fp.main; if (fp.main > 0) sk.bad++; else if (fp.main < 0) sk.good++; });
         var xr = _elXSkipRowsV2(rs, _ai), xs = { n: xr.length, avoid: 0, miss: 0 };
