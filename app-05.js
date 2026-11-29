@@ -11173,6 +11173,17 @@ function EntryRecordForm(_ref_erf) {
   // ⏱ 時間被り 2026-11-26：今の中身で同じ日のほかの記録と枠が重なるか（全銘柄横断）。合計に入らない記録（スルー・仮シグナル・選定外）は出さない。
   var _uCollSel = useState(null), fCollSel = _uCollSel[0], setFCollSel = _uCollSel[1];
   var _uKiki = useState(_elKikiOf(initSig)), fKiki = _uKiki[0], setFKiki = _uKiki[1];   // 🛡 危機一髪の種類 2026-11-29b
+  // 🛡 危機一髪のチップ 2026-11-29c（ユーザー指示：確度＝確度の選択欄の右・スルー/見逃し＝実エントリーの選択肢の真下）。押すと選ぶ／外す。金額＝その入り方なら（1000株・×無視）・線以下は赤字の「候補」
+  var _fKikiChip = function(k) {
+    var _bb = null, _v = null;
+    try { var _bs = Object.assign({}, _fVSig, { passThrough: fThru === true ? true : undefined, entered: fEntered === true ? true : undefined }); _bb = _elBigAvoid(data, _bs); _v = _elBigAvoidVals(_bs); } catch (eK) {}
+    var on = fKiki.indexOf(k) >= 0, cand = !!(_bb && _bb[k]), amt = _v ? (k === "kd" ? _v.kdAlt : _v.missAlt) : null;
+    var lbl = k === "kd" ? "🛡 確度を間違えれば大損失" : "🛡 " + (fThru === true ? "スルー" : _fMw) + "したが実エントリーしていたら大損失";
+    return React.createElement("button", { key: "kiki_" + k, type: "button", title: k === "kd" ? "確度A（基準ラインで即指値・1000株・×宣言は無視）で入っていたらの想定損益" : "記録の確度どおりに実エントリーしていたらの想定損益（1000株・×宣言は無視）",
+      onClick: function() { setFKiki(on ? fKiki.filter(function(x) { return x !== k; }) : fKiki.concat([k])); },
+      style: { padding: "3px 9px", fontSize: 11, fontWeight: 700, borderRadius: 14, cursor: "pointer", border: "1.5px solid " + (on ? "#0F766E" : "#99F6E4"), background: on ? "#CCFBF1" : "#fff", color: "#0F766E", whiteSpace: "nowrap" } },
+      (on ? "✓ " : "") + lbl, amt != null ? React.createElement("span", { style: { fontSize: 10, fontWeight: 600, marginLeft: 4, color: cand ? "#B91C1C" : "#94A3B8" } }, _elPnlFmt(Math.round(amt)) + (cand ? "（候補）" : "")) : null);
+  };
   var _fCollPv = (function() {
     try {
       if (!isV2Form || !fTime || !fDate || !fStock || fThru === true || _fIsProv) return null;
@@ -12018,26 +12029,6 @@ function EntryRecordForm(_ref_erf) {
         )
       ),
       fTimeOpen ? React.createElement("div", { style: { display: "flex", justifyContent: "flex-end" } }, React.createElement(_TimeDialPicker, { key: "tp" + fTime, value: fTime, onCommit: function(v) { setFTime(v); setFTimeOpen(false); }, onCancel: function() { setFTimeOpen(false); } })) : null,
-      (function() {   // 🛡 危機一髪 2026-11-29b（記録フォーム）：種類を手で選ぶ（複数可）。計算で当てはまる種類は「候補」として金額つきで案内
-        try {
-          var _bs = Object.assign({}, _fVSig, { passThrough: fThru === true ? true : undefined, tag: fTags[0] || "", tags: fTags.slice() });
-          var _bb = _elBigAvoid(data, _bs), _v = _elBigAvoidVals(_bs);
-          if (!_bb && !fKiki.length) return null;
-          var _mw = _elMissWord(_bs, fDate);
-          var _chip = function(k, lbl, cand, amt) {
-            var on = fKiki.indexOf(k) >= 0;
-            return React.createElement("button", { key: k, type: "button", onClick: function() { setFKiki(on ? fKiki.filter(function(x) { return x !== k; }) : fKiki.concat([k])); },
-              style: { padding: "3px 10px", fontSize: 11.5, fontWeight: 700, borderRadius: 14, cursor: "pointer", border: "1.5px solid " + (on ? "#0F766E" : "#99F6E4"), background: on ? "#CCFBF1" : "#fff", color: "#0F766E" } },
-              (on ? "✓ " : "") + lbl, amt != null ? React.createElement("span", { style: { fontSize: 10, fontWeight: 600, marginLeft: 4, color: cand ? "#B91C1C" : "#94A3B8" } }, _elPnlFmt(Math.round(amt)) + (cand ? "（候補）" : "")) : null);
-          };
-          return React.createElement("div", { style: { margin: "4px 0 8px", padding: "6px 10px", background: "#F0FDFA", border: "1px solid #5EEAD4", borderRadius: 8 } },
-            React.createElement("div", { style: { fontSize: 12, fontWeight: 800, color: "#0F766E", marginBottom: 4 } }, "🛡 危機一髪 ― 何が危機一髪だったか（押して選ぶ・複数可）"),
-            React.createElement("div", { style: { display: "flex", gap: 6, flexWrap: "wrap" } },
-              _chip("kd", "確度を間違えれば大損失", !!(_bb && _bb.kd), _v ? _v.kdAlt : null),
-              _chip("miss", _mw + "したが実エントリーしていたら大損失", !!(_bb && _bb.miss), _v ? _v.missAlt : null)),
-            React.createElement("div", { style: { fontSize: 10, color: "#0F766E", marginTop: 4, lineHeight: 1.5 } }, "金額＝確度A（基準ラインで即指値）／記録の確度どおりに実エントリーしていたらの想定損益（1000株・×宣言は無視）。赤字の「候補」は大損失の線（−" + _elBigLossTh(data).toLocaleString() + "円）以下。選んだ種類が表の E確度欄・エントリー欄に札で出ます。"));
-        } catch (eBb) { return null; }
-      })(),
       _fCollPv ? React.createElement(_ElCollFormBox, { pv: _fCollPv, sel: (fCollSel && (fCollSel === "__me__" || _fCollPv.list.some(function(e) { return e.key === fCollSel; }))) ? fCollSel : null, onPick: setFCollSel }) : null,
       
       React.createElement("div", { style: SH_ }, "売/買"),
@@ -13345,6 +13336,7 @@ function EntryRecordForm(_ref_erf) {
                 React.createElement(_KakudoSeg, { value: fKakudo, onChange: _pickKakudo, letters: true, only: _fCloseSig ? _SN_CLOSE_KD : null }),   // 確定浮き足残りは C・D だけ 2026-11-25
                 (_fCloseSig && fKakudo && _SN_CLOSE_KD.indexOf(fKakudo) < 0) ? React.createElement("span", { style: { fontSize: 10, fontWeight: 800, color: "#DC2626" } }, "確度" + fKakudo + "は使えません（" + _SN_CLOSE_SIG + "は C・D だけ）") : null,
                 _kdShares(fKakudo) ? React.createElement(_DSharesCtl, { value: fDShares, onChange: setFDShares, def: _dSharesDef(data), onSetDef: _dSharesSetDefFn(save) }) : null,   // 2026-11-20z2 株数は確度の右（枠・説明なし）
+                _fKikiChip("kd"),   // 🛡 危機一髪（確度）2026-11-29c
                 !fKakudo ? React.createElement("span", { style: { fontSize: 10, fontWeight: 700, color: (isEdit && fCeOn) ? "#0E7490" : "#DC2626" } }, (isEdit && fCeOn) ? "未設定（確定待ちオン）" : isEdit ? "未設定" : "必須（選ぶと基準ラインの欄が出ます）") : null),
               _reasonEl,   // 2026-11-20j B・Cにした理由はエントリー確度の直下（ユーザー指示）
               _fCloseSigT ? (function() {   // 確定浮き足残りの案内（基準ライン＝OS1の終値）2026-11-25
@@ -13762,15 +13754,11 @@ function EntryRecordForm(_ref_erf) {
           }, label);
         })
       ),
+      !fEntered ? React.createElement("div", { style: { margin: "-2px 0 8px" } }, _fKikiChip("miss")) : null,   // 🛡 危機一髪（スルー／見逃し）実エントリーの選択肢の真下 2026-11-29c
       // 見送りの理由（2026-08-12）: 見送り＝あり/スルー/要審議のどれでもない既定状態のときだけ出す。
       // 必須は_skipMemoReq（新規かつ選定外でない）のときだけ＝編集と、日替わり銘柄の選定外は任意。
       _fSkipOn ? React.createElement(React.Fragment, null,
-        React.createElement("div", { style: { marginBottom: 8, fontSize: 11, fontWeight: 600, color: "#1E40AF", background: "#EFF6FF", border: "1px solid #BFDBFE", borderRadius: 6, padding: "6px 9px" } },
-          (_fMw === "見逃し" ? "見逃し（そもそも気づかなかった）＝" : "見送り＝") + "合計損益・データ分析に算入されます（無エントリーなので仮想損益で算入）。"
-            + (_skipMemoReq ? "新規記録では理由（選択肢）の選択が必須です。理由詳細の文章は任意です。"
-              : (_skipOptReason === "選定外" ? "この銘柄はこの日の選定外（日替わり銘柄の候補）なので、理由の入力は任意です。"
-                : (_skipOptReason === "未達" ? "この記録は未達（α＝EPに到達していない）＝入りようが無かったので、理由の入力は任意です。"
-                  : (_skipOptReason === "×宣言" ? "この記録はEPより手前の足で×を出している（E：×＝集計上ノートレード）＝降りると決めた理由は次足期待度×そのものなので、理由の入力は任意です。" : ""))))),
+        // 2026-11-29c 説明の文（見送り＝合計・分析に算入…）は撤去（ユーザー指示）
         React.createElement("div", { style: SH_ }, _fMw + "の理由",
           _skipMemoReq ? React.createElement("span", { style: { color: "#DC2626", fontWeight: 800, marginLeft: 5, fontSize: 10 } }, "必須")
             : (_skipOptReason ? React.createElement("span", { style: { color: "#6B7280", fontWeight: 700, marginLeft: 5, fontSize: 10 } }, "任意（" + _skipOptReason + "）") : null),
