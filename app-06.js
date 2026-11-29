@@ -10509,7 +10509,8 @@ function EntryLogViewBody(_ref_elv2, legacy, setLegacy) {
         var theo = 0, realM = 0, n = 0;                               // ①②③の同一母数（実エントリー＆実現損益あり＆想定損益あり）
         var realAll = 0, realAllCnt = 0;                              // 実現損益が入っている実エントリー全件（表2の実現損益列と同じ母数）
         var entered = 0, skip = 0, skipMiss = 0, thru = 0, review = 0, skipNoMemo = 0;
-        var skipCost = 0, skipCostN = 0, skipGood = 0, skipBad = 0;   // ④見送りコスト（＋=取っていれば儲かった=機会損失／−=見送って正解）
+        var skipCost = 0, skipCostN = 0, skipGood = 0, skipBad = 0;
+        var mis = 0, misMiss = 0, misNoMemo = 0, misCost = 0, misCostN = 0, misGood = 0, misBad = 0;   // 見逃し（signal.missed）2026-11-29e：見送りと分けて数える   // ④見送りコスト（＋=取っていれば儲かった=機会損失／−=見送って正解）
         var dayset = {};
         rs.forEach(function(r) {
           var s = r.signal, item = r.item;
@@ -10522,6 +10523,7 @@ function EntryLogViewBody(_ref_elv2, legacy, setLegacy) {
           else if (isEnt) entered++;
           // 2026-08-18 「理由なし」は _snSkipHasReason（app-05）で判定＝選択肢(skipReasons)だけの記録を理由なしに数えない。
           else if (String(r.date || "") < _EL_MISS_ANA_SINCE) { }   // 2026-11-29 見逃し（旧 見送り）は12/1以降の記録だけ数える
+          else if (s.missed === true) { if (_epReachedAt(s, _aa.alpha)) { mis++; if (!_snSkipHasReason(s)) misNoMemo++; } else misMiss++; }
           else if (_epReachedAt(s, _aa.alpha)) { skip++; if (!_snSkipHasReason(s)) skipNoMemo++; }
           // 2026-08-12 見送りを「未達を除く見送り(skip)」と「未達(skipMiss)」に分ける。フォームの既定が見送りなので、
           //   EPに届かなかった記録も他の状態を選ばなければ全部ここに落ちてくる＝混ぜると「入れたのに入らなかった」判断の件数が読めない。
@@ -10538,13 +10540,15 @@ function EntryLogViewBody(_ref_elv2, legacy, setLegacy) {
             }
           } else if (_snIsSkipRec(s, item) && !_elIsReview(s) && fin != null && String(r.date || "") >= _EL_MISS_ANA_SINCE) {   // 見逃しコストは12/1以降だけ   // 見送り＋要審議(2026-10-18)は内訳どおり要審議側＝見送りコストに入れない
             var v = Math.round(fin * _mulOf(r));
-            skipCost += v; skipCostN++;
-            if (v > 0) skipBad++; else if (v < 0) skipGood++;         // v===0は正解/誤りどちらにも数えない
+            if (s.missed === true) { misCost += v; misCostN++; if (v > 0) misBad++; else if (v < 0) misGood++; }
+            else { skipCost += v; skipCostN++;
+            if (v > 0) skipBad++; else if (v < 0) skipGood++; }         // v===0は正解/誤りどちらにも数えない
           }
         });
         return { theo: theo, realM: realM, diff: theo - realM, n: n, realAll: realAll, realAllCnt: realAllCnt,
           entered: entered, skip: skip, skipMiss: skipMiss, thru: thru, review: review, skipNoMemo: skipNoMemo,
           skipCost: skipCost, skipCostN: skipCostN, skipGood: skipGood, skipBad: skipBad,
+          mis: mis, misMiss: misMiss, misNoMemo: misNoMemo, misCost: misCost, misCostN: misCostN, misGood: misGood, misBad: misBad,
           activeDays: Object.keys(dayset).length };
       };
       var _mwCoreBy = {}; _keys.forEach(function(k) { _mwCoreBy[k] = _mwCore(_byP[k]); });
@@ -10595,8 +10599,9 @@ function EntryLogViewBody(_ref_elv2, legacy, setLegacy) {
             c.realAllCnt ? _mwSub(c.realAllCnt + "/" + c.entered + "件" + (_rate != null ? "・" + _rate + "%" : ""), (_rate != null && _rate < 80) ? "#B45309" : null) : null)),
           _tdP(React.createElement("span", null, c.n ? React.createElement("span", { style: { fontWeight: 700, color: c.diff > 0 ? "#1E8449" : (c.diff < 0 ? "#C0392B" : "#888") } }, (c.diff > 0 ? "−" : c.diff < 0 ? "+" : "") + Math.abs(c.diff).toLocaleString() + "円") : React.createElement("span", { style: { color: "#ccc" } }, "—"),
             (_dPct != null) ? _mwSub("歩留まり" + _dPct + "%") : null)),
-          _tdP(React.createElement("span", null, _mwYen(c.skipCost, c.skipCostN),
-            c.skipCostN ? _mwSub("正解" + c.skipGood + "／機会損失" + c.skipBad + "件") : null)),
+          _tdP(React.createElement("span", { style: { display: "inline-flex", flexDirection: "column", alignItems: "center", gap: 3 } },
+            React.createElement("span", null, _mwSub("見送り"), _mwYen(c.skipCost, c.skipCostN), c.skipCostN ? _mwSub("正解" + c.skipGood + "／機会損失" + c.skipBad + "件") : null),
+            React.createElement("span", null, _mwSub("見逃し"), _mwYen(c.misCost, c.misCostN), c.misCostN ? _mwSub("正解" + c.misGood + "／機会損失" + c.misBad + "件") : null))),
           _tdP(React.createElement("span", { style: { display: "inline-flex", flexDirection: "column", alignItems: "center", lineHeight: 1.15 } },
             _elHoldGradeBadge(_grade), dn > 0 ? _mwSub("1日" + (Math.round(c.realAll / dn) >= 0 ? "+" : "") + Math.round(c.realAll / dn).toLocaleString()) : null)),
           _tdP(_mom == null ? React.createElement("span", { style: { color: "#ccc" } }, "—") : React.createElement("span", { style: { fontWeight: 700, color: _elPnlColor(_mom) } }, (_mom > 0 ? "+" : "") + _mom.toLocaleString() + "円")));
@@ -10634,6 +10639,13 @@ function EntryLogViewBody(_ref_elv2, legacy, setLegacy) {
             c.skipMiss ? React.createElement("span", { style: { fontSize: 9, fontWeight: 700, color: "#B45309" } }, "＋未達" + c.skipMiss) : null,
             c.skipNoMemo ? React.createElement("span", { style: { fontSize: 9, fontWeight: 700, color: "#B91C1C" } }, "理由なし" + c.skipNoMemo) : null)
             : React.createElement("span", { style: { color: "#ccc" } }, "—")),
+          // 見逃し（気づかなかった）2026-11-29e：見送りと分けた列（12/1以降だけ）
+          _tdP((c.mis || c.misMiss) ? React.createElement("span", { style: { display: "inline-flex", flexDirection: "column", alignItems: "center", lineHeight: 1.15 } },
+            React.createElement("span", { style: { fontWeight: 700, color: "#7C3AED" } }, c.mis + "件"),
+            React.createElement("span", { style: { fontSize: 9, color: "#94A3B8" } }, _pct(c.mis)),
+            c.misMiss ? React.createElement("span", { style: { fontSize: 9, fontWeight: 700, color: "#B45309" } }, "＋未達" + c.misMiss) : null,
+            c.misNoMemo ? React.createElement("span", { style: { fontSize: 9, fontWeight: 700, color: "#B91C1C" } }, "理由なし" + c.misNoMemo) : null)
+            : React.createElement("span", { style: { color: "#ccc" } }, "—")),
           // ⚠️スルー(passThrough)はこのタブの母数(v2recs→_elInclData)から常に除外されるため、ここに出しても必ず0になる。
           //   なので列は要審議だけにしている（スルーの件数は💰損益タブ側で見る）2026-08-12
           _tdP(_cntCell(c.review, "#DB2777", null, "要審議＝判断を保留した記録。見送りと同じく合計損益・分析母数に算入されます（スルーは分析母数から常に除外されるためこのタブには出ません）")),
@@ -10650,7 +10662,7 @@ function EntryLogViewBody(_ref_elv2, legacy, setLegacy) {
           _tdP(rr.soft + "%", { color: rr.soft > 0 ? "#B45309" : "#bbb", fontWeight: rr.soft > 0 ? 700 : 400 }),
           _tdP(React.createElement("span", { style: { display: "inline-flex", flexDirection: "column", alignItems: "center", lineHeight: 1.15 } }, _yenNR(t.hold2, t.hold2Cnt, t.hold2Ref, t.hold2RefCnt, dn), (dn > 1 && t.hold2 != null) ? React.createElement("span", { style: { display: "block", fontSize: 9, color: _EL_SUBNOTE_COL, fontWeight: 600, lineHeight: 1.1 } }, "1日平均" + (Math.round(t.hold2 / dn) >= 0 ? "+" : "") + Math.round(t.hold2 / dn).toLocaleString() + ((t.hold2RefCnt > 0 && t.hold2Ref != null) ? "（" + (Math.round((t.hold2 + t.hold2Ref) / dn) >= 0 ? "+" : "") + Math.round((t.hold2 + t.hold2Ref) / dn).toLocaleString() + "）" : "")) : null)),   // 2026-08-05f dn<=1は平均＝合計で冗長なので出さない（_ovPnlTblのavgDayLineと同じ規約）
           _tdP(React.createElement("span", { style: { display: "inline-flex", flexDirection: "column", alignItems: "center", lineHeight: 1.15 } }, _yenN(t.real, t.realCnt, dn, true), (dn > 1 && t.real != null) ? React.createElement("span", { style: { display: "block", fontSize: 9, color: _EL_SUBNOTE_COL, fontWeight: 600, lineHeight: 1.1 } }, "1日平均" + (Math.round(t.real / dn) >= 0 ? "+" : "") + Math.round(t.real / dn).toLocaleString()) : null))));   // 2026-08-05f dn<=1は平均＝合計で冗長なので出さない
-        if (on) _rows.push(React.createElement("tr", { key: k + "_d" }, React.createElement("td", { colSpan: 15, style: { padding: "6px 8px 10px", background: "#FFFCF8", borderBottom: "2px solid #FB923C" } }, _detailOf(rs))));
+        if (on) _rows.push(React.createElement("tr", { key: k + "_d" }, React.createElement("td", { colSpan: 16, style: { padding: "6px 8px 10px", background: "#FFFCF8", borderBottom: "2px solid #FB923C" } }, _detailOf(rs))));
       });
       // ===== 📋 月（週）の成績表 2026-10-19（ユーザー決定「月別分析を刷新＝成績＋改善点」・数字のみ・コメントなし）=====
       //   ①成績サマリー＋前期間比 ②どこで稼ぎ・どこで損したか（シグナル/銘柄/時間帯/曜日/地合い・損益順・前期間差）③判断の精度（見送り・×・△・スルー/要審議）④今の運用（同値・確定待ち・VAP補正・VAP★）。
@@ -10781,7 +10793,7 @@ function EntryLogViewBody(_ref_elv2, legacy, setLegacy) {
               _thP(React.createElement("span", { title: "①理論値＝実エントリーした記録の想定損益（＝○が途切れた所で手じまい・1000株の仮想値）に基礎取引株数を掛けた額。ルール通りに執行できていたら取れていたはずの額です。換算は記録ごとにその記録の月の株数で行っています" }, "①理論値")),
               _thP(React.createElement("span", { title: "②実績＝実際に約定した実現損益の実額。下段は「実現損益が入力されている件数／実エントリー件数」。ここが低いと右の執行ロスは一部の記録しか見ていないことになります" }, "②実績")),
               _thP(React.createElement("span", { title: "③執行ロス＝①−②。⚠️実エントリー済み・実現損益あり・想定損益が出せる記録**だけ**の同一母数で計算しています（母数がずれると「執行のロス」と「そもそも入っていない分」が混ざるため）。スリッページや手じまいタイミングのズレがここに出ます。歩留まり＝実績÷理論値" }, "③執行ロス")),
-              _thP(React.createElement("span", { title: "④見逃しコスト＝見逃した（旧 見送り）記録の想定損益に基礎取引株数を掛けた額。12/1以降の記録だけ。プラス＝取っていれば儲かった（機会損失）／マイナス＝入らずに正解。①②③とは別母数です（実エントリーしていないので実現損益が無い）" }, "④見逃しコスト")),
+              _thP(React.createElement("span", { title: "④見送り・見逃しコスト＝入らなかった記録（見送り・見逃しを分けて）の想定損益に基礎取引株数を掛けた額。12/1以降の記録だけ。プラス＝取っていれば儲かった（機会損失）／マイナス＝入らずに正解。①②③とは別母数です（実エントリーしていないので実現損益が無い）" }, "④見送り・見逃しコスト")),
               _thP(React.createElement("span", { title: "②実績（実現損益）を1日換算（合計÷日数）してから、その" + (gran === "month" ? "月" : "週の初日が属する月") + "の基礎取引株数のしきい値で判定したグレード" }, "グレード")),
               _thP(React.createElement("span", { title: "1つ前の" + _unitLbl + "の②実績との差額。両方に実現損益があるときだけ出します" }, "前" + _unitLbl + "比")))),
             React.createElement("tbody", null, _mwMoneyRows)))),
@@ -10796,7 +10808,8 @@ function EntryLogViewBody(_ref_elv2, legacy, setLegacy) {
               _thP(React.createElement("span", { title: "実際に記録を付けた日数と、営業日数に対する率＝出勤率" }, "稼働")),
               _thP("件数"),
               _thP(React.createElement("span", { title: "実エントリー＝実際に約定した記録。割合は総記録数に対する率" }, "実エントリー")),
-              _thP(React.createElement("span", { title: "見逃し（旧 見送り）＝EPに到達したのに入らなかった記録（無エントリーだが仮想損益で合計・分析に算入）。12/1以降の記録だけ数えます。EPに届かなかったぶんは「＋未達」で分けて出しており、この件数には含めていません。金額は左の表の④見逃しコスト" }, "見逃し")),
+              _thP(React.createElement("span", { title: "見送り＝エントリーしたかったが自信がなくてやめた記録で、EPに到達したもの（仮想損益で合計・分析に算入）。12/1以降の記録だけ。EPに届かなかったぶんは「＋未達」。金額は左の表の④" }, "見送り")),
+              _thP(React.createElement("span", { title: "見逃し＝そもそも気づかなかった記録で、EPに到達したもの（仮想損益で合計・分析に算入）。12/1以降の記録だけ。EPに届かなかったぶんは「＋未達」。金額は左の表の④" }, "見逃し")),
               _thP(React.createElement("span", { title: "要審議＝判断を保留した記録。見送りと同じく合計損益・分析母数に算入されます。※スルーは分析母数から常に除外されるためこのタブには出ません（💰損益タブで確認）" }, "要審議")),
               _thP(React.createElement("span", { title: "EPに乗った件数＝①EPに到達し ②×見送り（EPより手前の足で×宣言）でなく、勝敗が決着したもの。右の利確・損切り率・見切り率の分母（E成立母数）と同じ数です。×宣言後に到達した記録・スルーは数えません（2026-07-29c・全体損益（期間別）と同基準）" }, "到達")),
               _thP(React.createElement("span", { title: "未達＝EP（α）に到達しなかった記録。⚠️こちらは4状態に関係なく全部数えるので、見送り列の「＋未達」（見送り状態のものだけ）より多くなることがあります。到達と足しても総記録数にはなりません（×見送りがどちらにも入らないため）" }, "未達")),
