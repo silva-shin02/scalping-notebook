@@ -232,7 +232,7 @@ function Calendar(_ref60) {
             }, "Z");
           })() : null,
           (function() { var _xc = _elDayExclCount(data, key); return _xc > 0 ? _elExclDot(_xc, { width: 8, height: 8 }) : null; })(),
-          (function() { var _bm = _elBigAvoidDayMap(data)[key]; return _bm ? _elBigAvoidMark(_bm.n, "🛡 大損失回避 " + _bm.n + "件（" + Object.keys(_bm.by).join("・") + "）") : null; })(),   // 2026-11-29
+          (function() { var _bm = _elBigAvoidDayMap(data)[key]; return _bm ? _elBigAvoidMark(_bm.n, "🛡 危機一髪 " + _bm.n + "件（" + Object.keys(_bm.by).join("・") + "）") : null; })(),   // 2026-11-29
           (function() { var _cc = _elDayCollCount(data, key); return _cc > 0 ? _elCollDot(_cc, { width: 8, height: 8 }) : null; })(),
           vapUnsetByDate[key] ? React.createElement("span", { title: "VAP未設定の記録が " + vapUnsetByDate[key].n + "件" + (vapUnsetByDate[key].uki ? "（うち浮き足加算〇 " + vapUnsetByDate[key].uki + "件）" : "") + "あります。金額に入っていません。日別ページで開いてVAP値を入れてください", style: { fontSize: 10, lineHeight: 1, cursor: "help" } }, "⚡") : null
         ),
@@ -6232,7 +6232,7 @@ function _elCollPickNode(data, r, save, scope) {
 // opts.hideKeep=true で「※被り有」を出さない。選抜ラジオ〇とグループ見出し（算入 ● 銘柄名）がある表では
 // 選抜済みであることが二重に伝わるため（2026-08-19 ユーザー指示「選抜された記録は※被り有と表記しなくていい」）。
 var _EL_COLL_HIDE_KEEP = { hideKeep: true };
-// ===== 🛡 大損失回避 2026-11-29（ユーザー要望「エントリーの仕方次第ではあわや大損失だった記録が分かるように」）=====
+// ===== 🛡 危機一髪 2026-11-29（ユーザー要望「エントリーの仕方次第ではあわや大損失だった記録が分かるように」）=====
 // もう一方の入り方の想定損益（1000株換算）が −大損失の線 以下なのに、実際（今の想定損益・スルー/×見送り/未達は0円）は線より上の記録。
 //   もう一方＝ふつうの記録：確度A（基準ラインで即指値・確定待ちなし・分割なし・1000株）／スルー：記録の確度どおり（E→A・F→B＝1000株）。どちらも×宣言は無視（入っていたら）。
 //   線＝設定 custom.bigLossYen（既定20000円・🛡タブで変更）。対象は全記録（選定外・仮シグナル・被り選外も）。合計には影響しない（札と集計だけ）。
@@ -6274,11 +6274,11 @@ function _elBigAvoid(data, s) {
   return Object.assign({ saved: v.act - v.alt }, v);
 }
 function _elBigAvoidTip(b) {
-  return "🛡 大損失回避：" + (b.thru ? "スルーせずエントリーしていたら（確度" + b.kd + "・1000株）" : "確度A（基準ラインで即指値・1000株）なら") + " " + _elPnlFmt(Math.round(b.alt)) + "／実際 " + _elPnlFmt(Math.round(b.act)) + "（" + _elPnlFmt(Math.round(b.saved)) + " 回避）";
+  return "🛡 危機一髪：" + (b.thru ? "スルーせずエントリーしていたら（確度" + b.kd + "・1000株）" : "確度A（基準ラインで即指値・1000株）なら") + " " + _elPnlFmt(Math.round(b.alt)) + "／実際 " + _elPnlFmt(Math.round(b.act)) + "（" + _elPnlFmt(Math.round(b.saved)) + " 回避）";
 }
 function _elBigAvoidBadge(data, s) {
   var b = _elBigAvoid(data, s); if (!b) return null;
-  return React.createElement("div", { key: "bigav", title: _elBigAvoidTip(b), style: { marginTop: 1, marginRight: 2, fontSize: 8, fontWeight: 800, color: "#0F766E", background: "#F0FDFA", border: "1px solid #5EEAD4", borderRadius: 3, padding: "0 3px", display: "inline-block", whiteSpace: "nowrap", lineHeight: 1.5 } }, "🛡 大損失回避");
+  return React.createElement("div", { key: "bigav", title: _elBigAvoidTip(b), style: { marginTop: 1, marginRight: 2, fontSize: 8, fontWeight: 800, color: "#0F766E", background: "#F0FDFA", border: "1px solid #5EEAD4", borderRadius: 3, padding: "0 3px", display: "inline-block", whiteSpace: "nowrap", lineHeight: 1.5 } }, "🛡 危機一髪");
 }
 // 日ごとの件数（カレンダー・早見表用）。charts が変わるまで覚えておく。
 var _EL_BIGAV_DAY = { charts: null, th: null, map: null };
@@ -6296,7 +6296,7 @@ function _elBigAvoidDayMap(data) {
 }
 function _elBigAvoidMark(n, title) {
   if (!n) return null;
-  return React.createElement("span", { title: title || ("🛡 大損失回避 " + n + "件"), style: { fontSize: 10, fontWeight: 800, color: "#0F766E", whiteSpace: "nowrap", flexShrink: 0 } }, "🛡" + (n > 1 ? n : ""));
+  return React.createElement("span", { title: title || ("🛡 危機一髪 " + n + "件"), style: { fontSize: 10, fontWeight: 800, color: "#0F766E", whiteSpace: "nowrap", flexShrink: 0 } }, "🛡" + (n > 1 ? n : ""));
 }
 // 2026-11-26 時間被りの合計除外を「全銘柄で見たグループがあればそれ・無ければ銘柄の中」で判定（早見表の額を全銘柄の結果にそろえる・ユーザー指示）
 function _elCollExclMixed(data, stock, date, s) {
@@ -6321,16 +6321,16 @@ function _elCollOutHit(data, stock, date, sig) {
 function _elCollDayMiniNode(data, stock, date, signals) {
   var nx = 0, no = 0, st = _elCollisionExcludedSet(data, null);
   (signals || []).forEach(function(sg) { var s = _compatSignal(sg); if (!s) return; if (st.excluded[_elCollKey(stock, date, s)]) nx++; else if (_elCollOutHit(data, stock, date, sg)) no++; });
-  var nb = 0; (signals || []).forEach(function(sg) { if (_elBigAvoid(data, sg)) nb++; });   // 🛡 大損失回避 2026-11-29
+  var nb = 0; (signals || []).forEach(function(sg) { if (_elBigAvoid(data, sg)) nb++; });   // 🛡 危機一髪 2026-11-29
   if (!nx && !no && !nb) return null;
   var _b = function(k, t, ttl) { return React.createElement("span", { key: k, title: ttl, style: { fontSize: 8.5, fontWeight: 800, color: "#6D28D9", background: "#F5F3FF", border: "1px solid #C4B5FD", borderRadius: 3, padding: "0 4px", whiteSpace: "nowrap", lineHeight: 1.5 } }, t); };
   return React.createElement("div", { style: { display: "flex", gap: 3, flexWrap: "wrap" } },
     nx ? _b("x", "被り選外" + nx + "件", "時間被りでほかの記録が優先され、合計に算入しない記録（件数は残る）") : null,
     no ? _b("o", "選定外の被り" + no + "件", "選定外の記録で、合計に入る記録の保有中に出ていたもの（選定でも入れなかった枠）") : null,
-    nb ? React.createElement("span", { key: "b", title: "もう一方の入り方なら大損失だった記録", style: { fontSize: 8.5, fontWeight: 800, color: "#0F766E", background: "#F0FDFA", border: "1px solid #5EEAD4", borderRadius: 3, padding: "0 4px", whiteSpace: "nowrap", lineHeight: 1.5 } }, "🛡 大損失回避" + nb + "件") : null);
+    nb ? React.createElement("span", { key: "b", title: "もう一方の入り方なら大損失だった記録", style: { fontSize: 8.5, fontWeight: 800, color: "#0F766E", background: "#F0FDFA", border: "1px solid #5EEAD4", borderRadius: 3, padding: "0 4px", whiteSpace: "nowrap", lineHeight: 1.5 } }, "🛡 危機一髪" + nb + "件") : null);
 }
 function _elCollMarkNode(data, r, scope, opts) {
-  var a = _elCollMarkNode0(data, r, scope, opts), b = (data && r && r.signal) ? _elBigAvoidBadge(data, r.signal) : null;   // 🛡 大損失回避の札も時間欄に 2026-11-29
+  var a = _elCollMarkNode0(data, r, scope, opts), b = (data && r && r.signal) ? _elBigAvoidBadge(data, r.signal) : null;   // 🛡 危機一髪の札も時間欄に 2026-11-29
   if (!b) return a;
   return React.createElement("div", null, a, React.createElement("div", { style: { marginTop: 1 } }, b));
 }
@@ -11994,7 +11994,7 @@ function EntryRecordForm(_ref_erf) {
         )
       ),
       fTimeOpen ? React.createElement("div", { style: { display: "flex", justifyContent: "flex-end" } }, React.createElement(_TimeDialPicker, { key: "tp" + fTime, value: fTime, onCommit: function(v) { setFTime(v); setFTimeOpen(false); }, onCancel: function() { setFTimeOpen(false); } })) : null,
-      (function() {   // 🛡 大損失回避 2026-11-29（記録フォーム）
+      (function() {   // 🛡 危機一髪 2026-11-29（記録フォーム）
         try {
           var _bs = Object.assign({}, _fVSig, { passThrough: fThru === true ? true : undefined, tag: fTags[0] || "", tags: fTags.slice() });
           var _bb = _elBigAvoid(data, _bs); if (!_bb) return null;
