@@ -1718,6 +1718,42 @@ function _elPSelSummary(sel, opts) {
 // EP（水準線＋採用VAP・RN補正を足す前）がちょうど …50円（中RN）／…00円（大RN）／…000円（特大RN）の記録に、さらに −5〜+5円 足したら合計損益がどう変わるか。
 // 計算の正本は app-05 _rnTierOfRec／_rnPreAlpha／_rnRowsOf。設定 custom.rnAdj＝{mid,big,top} を保存（新規の記録フォームが自動で足す・EPナビに表示）。
 // props: recs（VAP値タブと同じ母数）・aiOf・data・save・recTable(recs, extra)。
+// ===== 🛡 大損失回避 2026-11-29（ユーザー要望）=====
+// recs＝期間内の全記録（スルー・選定外・仮シグナル・被り選外も）。判定は app-05 _elBigAvoid。合計に入る記録とそれ以外を分けて数える。
+function _ElBigAvoidBoard(props) {
+  var recs = props.recs || [], data = props.data, save = props.save;
+  var th = _elBigLossTh(data);
+  var _uTh = useState(String(th)), thIn = _uTh[0], setThIn = _uTh[1];
+  var hits = [];
+  recs.forEach(function(r) { var b = r && r.signal ? _elBigAvoid(data, r.signal) : null; if (b) hits.push({ r: r, b: b }); });
+  var inTot = function(r) { return !_elIsThru(r.signal) && _elInclTotalAmt(data, r) && !_elCollExcluded(data, r, null); };
+  var catOf = function(r) { var s = r.signal; return _elIsThru(s) ? "スルー" : _elIsProvisional(s) ? "仮シグナル" : !_elInclTotalAmt(data, r) ? "選定外" : _elCollExcluded(data, r, null) ? "被り選外" : "合計に入る"; };
+  var n1 = 0, s1 = 0, n2 = 0, s2 = 0, byM = {}, byC = {};
+  hits.forEach(function(h) {
+    var ok = inTot(h.r), ym = String(h.r.date || "").slice(0, 7), c = catOf(h.r);
+    if (ok) { n1++; s1 += h.b.saved; } else { n2++; s2 += h.b.saved; }
+    var m = byM[ym] || (byM[ym] = { n: 0, s: 0, n2: 0, s2: 0 }); if (ok) { m.n++; m.s += h.b.saved; } else { m.n2++; m.s2 += h.b.saved; }
+    var k = (h.b.thru ? "スルー" : "確度" + (h.r.signal.kakudo || "未設定")) ; byC[k] = (byC[k] || 0) + 1;
+  });
+  var _save = function() { var v = Number(thIn); if (!save || isNaN(v) || v <= 0) return; save(function(prev) { return Object.assign({}, prev, { custom: Object.assign({}, prev.custom || {}, { bigLossYen: Math.round(v) }) }); }); };
+  var head = React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 8 } },
+    React.createElement("span", { style: { fontSize: 13, fontWeight: 800, color: "#0F766E" } }, "🛡 大損失回避"),
+    React.createElement("span", { style: { fontSize: 11, color: "#666" } }, "大損失の線：−"),
+    React.createElement("input", { type: "number", value: thIn, onChange: function(e) { setThIn(e.target.value); }, style: { width: 80, fontSize: 12, padding: "2px 4px", border: "1px solid #ddd", borderRadius: 5 } }),
+    React.createElement("span", { style: { fontSize: 11, color: "#666" } }, "円（1000株換算）"),
+    Number(thIn) !== th ? React.createElement("button", { type: "button", onClick: _save, style: { fontSize: 11, padding: "2px 10px", border: "1px solid #5EEAD4", background: "#F0FDFA", borderRadius: 5, cursor: "pointer", color: "#0F766E", fontWeight: 700 } }, "保存") : null);
+  var note = React.createElement("div", { style: { fontSize: 10, color: "#6B7280", lineHeight: 1.6, marginBottom: 8 } },
+    "もう一方の入り方なら想定損益が −" + th.toLocaleString() + "円以下だったのに、実際は大損失にならなかった記録。もう一方＝ふつうの記録は確度A（基準ラインで即指値・確定待ちなし・分割なし・1000株）、スルーは記録の確度どおりにエントリーしていたら（1000株）。どちらも×宣言は無視。回避額＝実際 − もう一方。合計の損益には影響しません。");
+  var kpi = React.createElement("div", { style: { display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 8 } },
+    _elv2Card("合計に入る記録", React.createElement("span", null, n1 + "件"), "#0F766E", "回避額 " + _elPnlFmt(Math.round(s1))),
+    _elv2Card("それ以外（スルー・選定外・仮・被り選外）", React.createElement("span", null, n2 + "件"), "#64748B", "回避額 " + _elPnlFmt(Math.round(s2))),
+    _elv2Card("内訳", React.createElement("span", { style: { fontSize: 11 } }, Object.keys(byC).map(function(k) { return k + " " + byC[k]; }).join("・") || "—"), "#334155"));
+  var yms = Object.keys(byM).sort().reverse();
+  var mt = yms.length ? _elv2Table(["月", "合計に入る記録", "回避額", "それ以外", "回避額"], yms.map(function(ym) { var m = byM[ym];
+    return React.createElement("tr", { key: ym }, _elv2Td(ym.replace("-", "/"), { fontWeight: 700 }), _elv2Td(m.n + "件"), _elv2Td(React.createElement("b", { style: { color: _elPnlColor(m.s) } }, _elPnlFmt(Math.round(m.s)))), _elv2Td(m.n2 + "件", { color: "#64748B" }), _elv2Td(_elPnlFmt(Math.round(m.s2)), { color: "#64748B" })); })) : null;
+  var list = hits.length ? props.recTable(hits.map(function(h) { return h.r; }).sort(function(a, b) { return (b.date + (b.signal.time || "")).localeCompare(a.date + (a.signal.time || "")); })) : React.createElement("div", { style: { color: "#bbb", textAlign: "center", padding: "16px 0", fontSize: 12 } }, "この期間に大損失回避の記録はありません");
+  return React.createElement("div", null, head, note, kpi, mt, React.createElement("div", { style: { marginTop: 10, fontSize: 11.5, fontWeight: 800, color: "#475569" } }, "記録（" + hits.length + "件・新しい順）"), list);
+}
 function _ElRnAdjBoard(props) {
   var recs = props.recs || [], aiOf = props.aiOf, data = props.data || {}, save = props.save;
   var groups = {};
@@ -8215,7 +8251,7 @@ function EntryLogViewBody(_ref_elv2, legacy, setLegacy) {
   // 未達タブのバッジ件数は、選択中シグナルの母数で数える（シグナル軸の下で _missCnt を定義 2026-07-01）。
   // 記録帳のサブタブ集合は表示中ピルで出し分け: 全銘柄合算「💰損益」は集計/期間のみ・各銘柄タブはフル分析タブ＋未達（銘柄別＝全項目を分析する方針）。2026-06-22
   var _tabs = _isAllStock
-    ? [["sum", "📊 集計"], ["prov", "🌱 仮シグナル"], ["ce", "⏳ 5分確定待ち"]].concat(legacy ? [] : [["alpha", "📐 VAP値"], ["rn", "🔢 RN補正"]]).concat([["mw", "📅 月間・週間"], ["sim", "🧮 シミュ"], ["proj", "📈 損益推移シミュレーター"]])   // 2026-07-20f 全銘柄一括シミュを期間の右に新設（ユーザー要望）。2026-08-05 損益推移シミュレーター（app-09.js）をシミュの右に追加。2026-08-12 「📆 期間」(view:"period")を「📅 月間・週間」(view:"mw")へ作り替え（ユーザー要望＝期間タブは使っていないので廃止し、その場所に月間/週間の分析テーブルを置く）
+    ? [["sum", "📊 集計"], ["prov", "🌱 仮シグナル"], ["bigav", "🛡 大損失回避"], ["ce", "⏳ 5分確定待ち"]].concat(legacy ? [] : [["alpha", "📐 VAP値"], ["rn", "🔢 RN補正"]]).concat([["mw", "📅 月間・週間"], ["sim", "🧮 シミュ"], ["proj", "📈 損益推移シミュレーター"]])   // 2026-07-20f 全銘柄一括シミュを期間の右に新設（ユーザー要望）。2026-08-05 損益推移シミュレーター（app-09.js）をシミュの右に追加。2026-08-12 「📆 期間」(view:"period")を「📅 月間・週間」(view:"mw")へ作り替え（ユーザー要望＝期間タブは使っていないので廃止し、その場所に月間/週間の分析テーブルを置く）
     : [["sum", "📊 集計"], ["alpha", legacy ? "📐 α値" : "📐 VAP値"], ["miss", "❌ 未達"], ["mw", "📅 月間・週間"], ["deep", "🔬 深掘り"], ["sim", "🧮 シミュ"]];
   // 2026-09-02 「🩹 補正要否」タブを撤去＝対象シグナル（既定「底つきライン」・_SPN_DEFAULT_SIGNALS）のタブ内へ移設（ユーザー指示「この補正は底つきラインでしか使わない」）。
   var _SIG_TABS = (legacy ? [] : [["vap", "📐 VAP値"]]).concat((legacy ? [["band", "💴 株価帯別"]] : []).concat(legacy ? [["uki", "⚡ 浮き足"], ["rn", "🔢 RN加算"]] : []));   // 2026-10-05 VAP枠に浮き足・RN加算は無い＝タブごと出さない。 2026-10-04 📐VAP値（シグナル別比較）を先頭に追加（8/20以降の枠のみ）。 2026-08-20b 「📥 確定待ち」はここに一度置いたが、ユーザー決定で💰損益タブ（_tabsの全銘柄側）へ移設した。   // 2026-08-18 %テーブル撤去にともない「⚡ 浮き足%」→「⚡ 浮き足」へ改称（中身は円建ての最適化表・記録一覧・🔁応用α換算）。   // 📡シグナル総合のサブタブ 2026-07-12（時間帯/曜日は2026-07-16撤去＝ユーザー不要）。RN→RN加算改名 2026-07-19。株価帯別を浮き足%の左へ移設 2026-07-22i（旧・全銘柄集計の分析軸トグルから移動）。損切りを株価帯別の右に追加 2026-07-27（銘柄別タブの🛑損切りは存続＝両方で見る・全銘柄側は株価帯で区切る＝円建ての損切り値を銘柄横断で混ぜても意味が壊れないように）
@@ -10798,6 +10834,10 @@ function EntryLogViewBody(_ref_elv2, legacy, setLegacy) {
     _tabBody = _cardify([
       _elCard(React.createElement(_ElRnAdjBoard, { recs: _rnRecs, aiOf: _ai, data: data, save: save, recTable: function(rs, ex) { return _recTable(rs, "full", "rnadj_", null, null, ex); } }))
     ]);
+  } else if (view === "bigav" && _isAllStock) {
+    // 🛡 大損失回避 2026-11-29。母数＝画面上部の期間選択の全記録（v2）。スルー・選定外・仮・被り選外も含め、表の中で分けて数える。
+    var _baRecs = filtered.filter(function(r) { return r && r.signal && _epIsV2(r.signal); });
+    _tabBody = _cardify([_elCard(React.createElement(_ElBigAvoidBoard, { recs: _baRecs, data: data, save: save, recTable: function(rs) { return _recTable(rs, "full", "bigav_"); } }))]);
   } else if (view === "prov" && _isAllStock) {
     // 🌱 仮シグナル 2026-11-26（ユーザー指示「仮シグナルの場所がおかしい」→📊集計から専用タブへ）。中身は従来の _provMonSection（母数＝画面上部の期間選択）。
     var _pvEl = _provMonSection(filtered);
@@ -10918,11 +10958,11 @@ function EntryLogViewBody(_ref_elv2, legacy, setLegacy) {
       sinceOnly ? React.createElement("div", { style: { fontSize: 9, color: "#0F6E56", marginTop: 4, lineHeight: 1.45 } },
         "※ 分析の母数だけを" + _EL_SINCE_LBL + "に絞っています（シグナルの件数・推奨α・シミュも追随）。上の銘柄ピルの件数と💰損益の集計表は全期間のままなので数が食い違って見えます。期間の指定と併用すると両方の条件で絞られます。") : null) : null,
     React.createElement("div", { style: { display: "flex", gap: 6, overflowX: "auto", padding: "2px 0 6px", marginBottom: 6 } },
-      React.createElement("button", { key: "__allbtn__", onClick: function() { setStockFil(_ALL_STOCK); setExpKey(null); setSelDate(null); setSelSig(null); setFloatSub("other"); setDetScopes({}); setPerExp(null); setAddAlphaFil("all"); setDetTagMode("sig"); setSelDetTag(null); if (view !== "sum" && view !== "mw" && view !== "sim" && view !== "proj" && view !== "ce" && view !== "rn" && view !== "prov") setView("sum"); },   // 2026-07-20h "sim"を追加＝全銘柄タブに🧮シミュを新設(07-20f)した際にこのガードを更新し忘れ、銘柄タブでシミュを開いてから💰損益を押すと集計へ飛ばされて新タブに入れなかった。2026-08-06B "proj"（📈損益推移シミュレーター 2026-08-05）で**まったく同じ更新漏れを再発**させていたので追加。⚠️_tabs(5997)の全銘柄タブに項目を足したら必ずこの許可リストも足すこと
+      React.createElement("button", { key: "__allbtn__", onClick: function() { setStockFil(_ALL_STOCK); setExpKey(null); setSelDate(null); setSelSig(null); setFloatSub("other"); setDetScopes({}); setPerExp(null); setAddAlphaFil("all"); setDetTagMode("sig"); setSelDetTag(null); if (view !== "sum" && view !== "mw" && view !== "sim" && view !== "proj" && view !== "ce" && view !== "rn" && view !== "prov" && view !== "bigav") setView("sum"); },   // 2026-07-20h "sim"を追加＝全銘柄タブに🧮シミュを新設(07-20f)した際にこのガードを更新し忘れ、銘柄タブでシミュを開いてから💰損益を押すと集計へ飛ばされて新タブに入れなかった。2026-08-06B "proj"（📈損益推移シミュレーター 2026-08-05）で**まったく同じ更新漏れを再発**させていたので追加。⚠️_tabs(5997)の全銘柄タブに項目を足したら必ずこの許可リストも足すこと
         style: { flexShrink: 0, padding: "6px 15px", fontSize: 12, fontWeight: 800, borderRadius: 15, cursor: "pointer", whiteSpace: "nowrap",
           border: "1px solid " + (_isAllStock ? "#1A1714" : "#E0DAD1"), background: _isAllStock ? "#1A1714" : "#fff", color: _isAllStock ? "#fff" : "#6B6459" } },
         "💰 損益 (" + _periodRecs.length + ")"),
-      React.createElement("button", { key: "__sigtotalbtn__", onClick: function() { setStockFil(_SIG_TOTAL); setExpKey(null); setSelDate(null); setSelSig(null); setFloatSub("other"); setDetScopes({}); setPerExp(null); setAddAlphaFil("all"); setDetTagMode("sig"); setSelDetTag(null); if (view === "proj" || view === "ce" || view === "rn" || view === "prov") setView("sum"); },   // 2026-08-06B 銘柄ピルと同じ理由で proj から抜ける（2026-08-20b ce＝📥確定待ちも全銘柄タブ専用なので同じ扱い）（📡シグナル総合でも _isAllStock は false）
+      React.createElement("button", { key: "__sigtotalbtn__", onClick: function() { setStockFil(_SIG_TOTAL); setExpKey(null); setSelDate(null); setSelSig(null); setFloatSub("other"); setDetScopes({}); setPerExp(null); setAddAlphaFil("all"); setDetTagMode("sig"); setSelDetTag(null); if (view === "proj" || view === "ce" || view === "rn" || view === "prov" || view === "bigav") setView("sum"); },   // 2026-08-06B 銘柄ピルと同じ理由で proj から抜ける（2026-08-20b ce＝📥確定待ちも全銘柄タブ専用なので同じ扱い）（📡シグナル総合でも _isAllStock は false）
         style: { flexShrink: 0, padding: "6px 13px", fontSize: 12, fontWeight: 800, borderRadius: 15, cursor: "pointer", whiteSpace: "nowrap",
           border: "1px solid " + (_isSigTotal ? "#0F766E" : "#E0DAD1"), background: _isSigTotal ? "#0F766E" : "#fff", color: _isSigTotal ? "#fff" : "#6B6459" } },
         "📡 シグナル総合"),
@@ -10931,7 +10971,7 @@ function EntryLogViewBody(_ref_elv2, legacy, setLegacy) {
         // 2026-08-06B ⚠️`proj`（📈損益推移シミュレーター）は全銘柄タブ専用（本文の分岐は `view==="proj" && _isAllStock` だけ）。
         //   銘柄を選ぶと _isAllStock が false になり、if/elseチェーンに最終elseが無いので _tabBody が undefined ＝
         //   **本文が丸ごと真っ白**になっていた（タブ行にも proj が出ないのでどこも選択されていない状態）。集計へ戻す。
-        return React.createElement("button", { key: s, onClick: function() { setStockFil(s); setExpKey(null); setSelDate(null); setSelSig(null); setFloatSub("other"); setDetScopes({}); setPerExp(null); setDetTagMode("sig"); setSelDetTag(null); if (view === "proj" || view === "ce" || view === "rn" || view === "prov") setView("sum"); },
+        return React.createElement("button", { key: s, onClick: function() { setStockFil(s); setExpKey(null); setSelDate(null); setSelSig(null); setFloatSub("other"); setDetScopes({}); setPerExp(null); setDetTagMode("sig"); setSelDetTag(null); if (view === "proj" || view === "ce" || view === "rn" || view === "prov" || view === "bigav") setView("sum"); },
           style: { flexShrink: 0, padding: "6px 13px", fontSize: 12, fontWeight: 800, borderRadius: 15, cursor: "pointer", whiteSpace: "nowrap",
             border: "1px solid " + (on ? "#9A3412" : "#E0DAD1"), background: on ? "#9A3412" : "#fff", color: on ? "#fff" : "#6B6459" } },
           _stkLbl(s) + " (" + (_cntByStock[s] || 0) + ")");
