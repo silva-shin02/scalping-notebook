@@ -1729,10 +1729,12 @@ function _ElBigAvoidBoard(props) {   // 2026-11-29b 種類は記録フォーム�
   recs.forEach(function(r) {
     if (!r || !r.signal) return;
     var k = _elKikiOf(r.signal);
+    var _missNg = !_elIsThru(r.signal) && String(r.date || "") < _EL_MISS_ANA_SINCE;   // 2026-11-29 見逃し（スルー以外）の種類は12/1以降だけ数える
+    if (_missNg) k = k.filter(function(x) { return x !== "miss"; });
     if (k.length) {
       hits.push(r); if (k.indexOf("kd") >= 0) nKd++; if (k.indexOf("miss") >= 0) nMiss++;
       var ym = String(r.date || "").slice(0, 7), m = byM[ym] || (byM[ym] = { n: 0, kd: 0, miss: 0 }); m.n++; if (k.indexOf("kd") >= 0) m.kd++; if (k.indexOf("miss") >= 0) m.miss++;
-    } else if (_elBigAvoid(data, r.signal)) cands.push(r);
+    } else { var _ba = _elBigAvoid(data, r.signal); if (_ba && (_ba.kd || (_ba.miss && !_missNg))) cands.push(r); }
   });
   var _byNew = function(a, b) { return (b.date + (b.signal.time || "")).localeCompare(a.date + (a.signal.time || "")); };
   var _save = function() { var v = Number(thIn); if (!save || isNaN(v) || v <= 0) return; save(function(prev) { return Object.assign({}, prev, { custom: Object.assign({}, prev.custom || {}, { bigLossYen: Math.round(v) }) }); }); };
@@ -10519,6 +10521,7 @@ function EntryLogViewBody(_ref_elv2, legacy, setLegacy) {
           else if (_elIsReview(s)) review++;
           else if (isEnt) entered++;
           // 2026-08-18 「理由なし」は _snSkipHasReason（app-05）で判定＝選択肢(skipReasons)だけの記録を理由なしに数えない。
+          else if (String(r.date || "") < _EL_MISS_ANA_SINCE) { }   // 2026-11-29 見逃し（旧 見送り）は12/1以降の記録だけ数える
           else if (_epReachedAt(s, _aa.alpha)) { skip++; if (!_snSkipHasReason(s)) skipNoMemo++; }
           // 2026-08-12 見送りを「未達を除く見送り(skip)」と「未達(skipMiss)」に分ける。フォームの既定が見送りなので、
           //   EPに届かなかった記録も他の状態を選ばなければ全部ここに落ちてくる＝混ぜると「入れたのに入らなかった」判断の件数が読めない。
@@ -10533,7 +10536,7 @@ function EntryLogViewBody(_ref_elv2, legacy, setLegacy) {
               realAll += rv; realAllCnt++;
               if (fin != null) { theo += Math.round(fin * _mulOf(r)); realM += rv; n++; }
             }
-          } else if (_snIsSkipRec(s, item) && !_elIsReview(s) && fin != null) {   // 見送り＋要審議(2026-10-18)は内訳どおり要審議側＝見送りコストに入れない
+          } else if (_snIsSkipRec(s, item) && !_elIsReview(s) && fin != null && String(r.date || "") >= _EL_MISS_ANA_SINCE) {   // 見逃しコストは12/1以降だけ   // 見送り＋要審議(2026-10-18)は内訳どおり要審議側＝見送りコストに入れない
             var v = Math.round(fin * _mulOf(r));
             skipCost += v; skipCostN++;
             if (v > 0) skipBad++; else if (v < 0) skipGood++;         // v===0は正解/誤りどちらにも数えない
@@ -10778,7 +10781,7 @@ function EntryLogViewBody(_ref_elv2, legacy, setLegacy) {
               _thP(React.createElement("span", { title: "①理論値＝実エントリーした記録の想定損益（＝○が途切れた所で手じまい・1000株の仮想値）に基礎取引株数を掛けた額。ルール通りに執行できていたら取れていたはずの額です。換算は記録ごとにその記録の月の株数で行っています" }, "①理論値")),
               _thP(React.createElement("span", { title: "②実績＝実際に約定した実現損益の実額。下段は「実現損益が入力されている件数／実エントリー件数」。ここが低いと右の執行ロスは一部の記録しか見ていないことになります" }, "②実績")),
               _thP(React.createElement("span", { title: "③執行ロス＝①−②。⚠️実エントリー済み・実現損益あり・想定損益が出せる記録**だけ**の同一母数で計算しています（母数がずれると「執行のロス」と「そもそも入っていない分」が混ざるため）。スリッページや手じまいタイミングのズレがここに出ます。歩留まり＝実績÷理論値" }, "③執行ロス")),
-              _thP(React.createElement("span", { title: "④見送りコスト＝見送った記録の想定損益に基礎取引株数を掛けた額。プラス＝取っていれば儲かった（機会損失）／マイナス＝見送って正解。①②③とは別母数です（見送りは実エントリーしていないので実現損益が無い）" }, "④見送りコスト")),
+              _thP(React.createElement("span", { title: "④見逃しコスト＝見逃した（旧 見送り）記録の想定損益に基礎取引株数を掛けた額。12/1以降の記録だけ。プラス＝取っていれば儲かった（機会損失）／マイナス＝入らずに正解。①②③とは別母数です（実エントリーしていないので実現損益が無い）" }, "④見逃しコスト")),
               _thP(React.createElement("span", { title: "②実績（実現損益）を1日換算（合計÷日数）してから、その" + (gran === "month" ? "月" : "週の初日が属する月") + "の基礎取引株数のしきい値で判定したグレード" }, "グレード")),
               _thP(React.createElement("span", { title: "1つ前の" + _unitLbl + "の②実績との差額。両方に実現損益があるときだけ出します" }, "前" + _unitLbl + "比")))),
             React.createElement("tbody", null, _mwMoneyRows)))),
@@ -10793,7 +10796,7 @@ function EntryLogViewBody(_ref_elv2, legacy, setLegacy) {
               _thP(React.createElement("span", { title: "実際に記録を付けた日数と、営業日数に対する率＝出勤率" }, "稼働")),
               _thP("件数"),
               _thP(React.createElement("span", { title: "実エントリー＝実際に約定した記録。割合は総記録数に対する率" }, "実エントリー")),
-              _thP(React.createElement("span", { title: "見送り＝EPに到達したのに入らなかった記録＝「入れたのに入らなかった」判断の件数（無エントリーだが仮想損益で合計・分析に算入）。EPに届かなかったぶんは「＋未達」で分けて出しており、この件数には含めていません。金額は左の表の④見送りコスト" }, "見送り")),
+              _thP(React.createElement("span", { title: "見逃し（旧 見送り）＝EPに到達したのに入らなかった記録（無エントリーだが仮想損益で合計・分析に算入）。12/1以降の記録だけ数えます。EPに届かなかったぶんは「＋未達」で分けて出しており、この件数には含めていません。金額は左の表の④見逃しコスト" }, "見逃し")),
               _thP(React.createElement("span", { title: "要審議＝判断を保留した記録。見送りと同じく合計損益・分析母数に算入されます。※スルーは分析母数から常に除外されるためこのタブには出ません（💰損益タブで確認）" }, "要審議")),
               _thP(React.createElement("span", { title: "EPに乗った件数＝①EPに到達し ②×見送り（EPより手前の足で×宣言）でなく、勝敗が決着したもの。右の利確・損切り率・見切り率の分母（E成立母数）と同じ数です。×宣言後に到達した記録・スルーは数えません（2026-07-29c・全体損益（期間別）と同基準）" }, "到達")),
               _thP(React.createElement("span", { title: "未達＝EP（α）に到達しなかった記録。⚠️こちらは4状態に関係なく全部数えるので、見送り列の「＋未達」（見送り状態のものだけ）より多くなることがあります。到達と足しても総記録数にはなりません（×見送りがどちらにも入らないため）" }, "未達")),
