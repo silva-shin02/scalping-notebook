@@ -232,7 +232,7 @@ function Calendar(_ref60) {
             }, "Z");
           })() : null,
           (function() { var _xc = _elDayExclCount(data, key); return _xc > 0 ? _elExclDot(_xc, { width: 8, height: 8 }) : null; })(),
-          (function() { var _bm = _elBigAvoidDayMap(data)[key]; return _bm ? _elBigAvoidMark(_bm.n, "🛡 危機一髪 " + _bm.n + "件（" + Object.keys(_bm.by).join("・") + "）") : null; })(),   // 2026-11-29
+          (function() { var _bm = _elBigAvoidDayMap(data)[key]; return _bm ? _elBigAvoidMark(_bm.n, "危機一髪 " + _bm.n + "件（" + Object.keys(_bm.by).join("・") + "）") : null; })(),   // 2026-11-29
           (function() { var _cc = _elDayCollCount(data, key); return _cc > 0 ? _elCollDot(_cc, { width: 8, height: 8 }) : null; })(),
           vapUnsetByDate[key] ? React.createElement("span", { title: "VAP未設定の記録が " + vapUnsetByDate[key].n + "件" + (vapUnsetByDate[key].uki ? "（うち浮き足加算〇 " + vapUnsetByDate[key].uki + "件）" : "") + "あります。金額に入っていません。日別ページで開いてVAP値を入れてください", style: { fontSize: 10, lineHeight: 1, cursor: "help" } }, "⚡") : null
         ),
@@ -6290,6 +6290,14 @@ function _elBigAvoid(data, s) {
   return (kd || miss) ? { kd: kd, miss: miss, v: v } : null;
 }
 // 手で選んだ種類（signal.kiki）
+// 危機一髪のロゴ（ひびの入った緑の盾・案A）2026-11-29d ユーザー選択。表・カレンダー・早見表・タブはこのロゴだけ（文字なし）。
+function _elKikiLogo(sz, title, key) {
+  sz = sz || 14;
+  return React.createElement("svg", { key: key, viewBox: "0 0 24 24", width: sz, height: sz, style: { display: "inline-block", verticalAlign: "middle", flexShrink: 0 }, "aria-label": "危機一髪" },
+    title ? React.createElement("title", null, title) : null,
+    React.createElement("path", { d: "M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z", fill: "#14B8A6", stroke: "#0F766E", strokeWidth: 1.2, strokeLinejoin: "round" }),
+    React.createElement("path", { d: "M12.5 3.5 10.5 8l3 2.5-2.5 4 1.5 3", fill: "none", stroke: "#fff", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" }));
+}
 function _elKikiOf(s) { var k = s && s.kiki; return Array.isArray(k) ? k.filter(function(x) { return x === "kd" || x === "miss"; }) : []; }
 var _EL_MISS_SINCE = "2026-12-01";   // この日以降の実エントリー「なし」（スルー以外）は「見逃し」と表示（中身は見送りと同じ）2026-11-29 ユーザー決定
 function _elMissWord(s, date) { return (s && s.passThrough === true) ? "スルー" : (date && String(date) >= _EL_MISS_SINCE ? "見逃し" : "見送り"); }
@@ -6300,8 +6308,7 @@ function _elKikiTip(s, kind, date) {
 }
 function _elKikiBadge(s, kind, date) {
   if (_elKikiOf(s).indexOf(kind) < 0) return null;
-  return React.createElement("div", { key: "kiki_" + kind, title: _elKikiTip(s, kind, date), style: { marginTop: 2, fontSize: 8, fontWeight: 800, color: "#0F766E", background: "#F0FDFA", border: "1px solid #5EEAD4", borderRadius: 3, padding: "0 3px", display: "inline-block", whiteSpace: "nowrap", lineHeight: 1.5 } },
-    "🛡 危機一髪" + (kind === "kd" ? "" : "（" + _elMissWord(s, date) + "）"));
+  return React.createElement("div", { key: "kiki_" + kind, title: _elKikiTip(s, kind, date), style: { marginTop: 2, lineHeight: 1 } }, _elKikiLogo(16, _elKikiTip(s, kind, date)));
 }
 // 日ごとの件数（手で選んだ記録・カレンダー・早見表用）。charts が変わるまで覚えておく。
 var _EL_BIGAV_DAY = { charts: null, map: null };
@@ -6319,7 +6326,7 @@ function _elBigAvoidDayMap(data) {
 }
 function _elBigAvoidMark(n, title) {
   if (!n) return null;
-  return React.createElement("span", { title: title || ("🛡 危機一髪 " + n + "件"), style: { fontSize: 10, fontWeight: 800, color: "#0F766E", whiteSpace: "nowrap", flexShrink: 0 } }, "🛡" + (n > 1 ? n : ""));
+  return React.createElement("span", { title: title || ("危機一髪 " + n + "件"), style: { display: "inline-flex", alignItems: "center", gap: 1, fontSize: 10, fontWeight: 800, color: "#0F766E", whiteSpace: "nowrap", flexShrink: 0 } }, _elKikiLogo(12), n > 1 ? String(n) : null);
 }
 // 2026-11-26 時間被りの合計除外を「全銘柄で見たグループがあればそれ・無ければ銘柄の中」で判定（早見表の額を全銘柄の結果にそろえる・ユーザー指示）
 function _elCollExclMixed(data, stock, date, s) {
@@ -6350,7 +6357,7 @@ function _elCollDayMiniNode(data, stock, date, signals) {
   return React.createElement("div", { style: { display: "flex", gap: 3, flexWrap: "wrap" } },
     nx ? _b("x", "被り選外" + nx + "件", "時間被りでほかの記録が優先され、合計に算入しない記録（件数は残る）") : null,
     no ? _b("o", "選定外の被り" + no + "件", "選定外の記録で、合計に入る記録の保有中に出ていたもの（選定でも入れなかった枠）") : null,
-    nb ? React.createElement("span", { key: "b", title: "危機一髪の記録（記録フォームで種類を選んだもの）", style: { fontSize: 8.5, fontWeight: 800, color: "#0F766E", background: "#F0FDFA", border: "1px solid #5EEAD4", borderRadius: 3, padding: "0 4px", whiteSpace: "nowrap", lineHeight: 1.5 } }, "🛡 危機一髪" + nb + "件") : null);
+    nb ? React.createElement("span", { key: "b", title: "危機一髪 " + nb + "件", style: { display: "inline-flex", alignItems: "center", gap: 2, fontSize: 9, fontWeight: 800, color: "#0F766E" } }, _elKikiLogo(13), nb > 1 ? String(nb) : null) : null);
 }
 function _elCollMarkNode(data, r, scope, opts) {
   return _elCollMarkNode0(data, r, scope, opts);   // 🛡 危機一髪の札は 2026-11-29b に E確度・エントリー欄へ移した
@@ -11178,11 +11185,10 @@ function EntryRecordForm(_ref_erf) {
     var _bb = null, _v = null;
     try { var _bs = Object.assign({}, _fVSig, { passThrough: fThru === true ? true : undefined, entered: fEntered === true ? true : undefined }); _bb = _elBigAvoid(data, _bs); _v = _elBigAvoidVals(_bs); } catch (eK) {}
     var on = fKiki.indexOf(k) >= 0, cand = !!(_bb && _bb[k]), amt = _v ? (k === "kd" ? _v.kdAlt : _v.missAlt) : null;
-    var lbl = k === "kd" ? "🛡 確度を間違えれば大損失" : "🛡 " + (fThru === true ? "スルー" : _fMw) + "したが実エントリーしていたら大損失";
-    return React.createElement("button", { key: "kiki_" + k, type: "button", title: k === "kd" ? "確度A（基準ラインで即指値・1000株・×宣言は無視）で入っていたらの想定損益" : "記録の確度どおりに実エントリーしていたらの想定損益（1000株・×宣言は無視）",
-      onClick: function() { setFKiki(on ? fKiki.filter(function(x) { return x !== k; }) : fKiki.concat([k])); },
-      style: { padding: "3px 9px", fontSize: 11, fontWeight: 700, borderRadius: 14, cursor: "pointer", border: "1.5px solid " + (on ? "#0F766E" : "#99F6E4"), background: on ? "#CCFBF1" : "#fff", color: "#0F766E", whiteSpace: "nowrap" } },
-      (on ? "✓ " : "") + lbl, amt != null ? React.createElement("span", { style: { fontSize: 10, fontWeight: 600, marginLeft: 4, color: cand ? "#B91C1C" : "#94A3B8" } }, _elPnlFmt(Math.round(amt)) + (cand ? "（候補）" : "")) : null);
+    var tip = (k === "kd" ? "確度を間違えれば大損失だった（確度A＝基準ラインで即指値・1000株・×無視なら " : (fThru === true ? "スルー" : _fMw) + "したが実エントリーしていたら大損失だった（記録の確度どおり・1000株・×無視なら ") + (amt == null ? "—" : _elPnlFmt(Math.round(amt))) + "）" + (cand ? "＝候補" : "");
+    return React.createElement("label", { key: "kiki_" + k, title: tip, style: { display: "inline-flex", alignItems: "center", gap: 3, fontSize: 11.5, fontWeight: 800, color: "#0F766E", cursor: "pointer", whiteSpace: "nowrap", padding: "2px 6px", borderRadius: 6, background: cand && !on ? "#FEF2F2" : "transparent" } },
+      _elKikiLogo(15), "危機一髪",
+      React.createElement("input", { type: "checkbox", checked: on, onChange: function() { setFKiki(on ? fKiki.filter(function(x) { return x !== k; }) : fKiki.concat([k])); }, style: { margin: "0 0 0 2px", cursor: "pointer" } }));
   };
   var _fCollPv = (function() {
     try {
