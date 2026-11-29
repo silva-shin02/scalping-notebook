@@ -1720,39 +1720,41 @@ function _elPSelSummary(sel, opts) {
 // props: recs（VAP値タブと同じ母数）・aiOf・data・save・recTable(recs, extra)。
 // ===== 🛡 危機一髪 2026-11-29（ユーザー要望）=====
 // recs＝期間内の全記録（スルー・選定外・仮シグナル・被り選外も）。判定は app-05 _elBigAvoid。合計に入る記録とそれ以外を分けて数える。
-function _ElBigAvoidBoard(props) {
+function _ElBigAvoidBoard(props) {   // 2026-11-29b 種類は記録フォームで手で選ぶ（signal.kiki）。計算で当てはまる記録は「候補」として別に出す
   var recs = props.recs || [], data = props.data, save = props.save;
   var th = _elBigLossTh(data);
   var _uTh = useState(String(th)), thIn = _uTh[0], setThIn = _uTh[1];
-  var hits = [];
-  recs.forEach(function(r) { var b = r && r.signal ? _elBigAvoid(data, r.signal) : null; if (b) hits.push({ r: r, b: b }); });
-  var inTot = function(r) { return !_elIsThru(r.signal) && _elInclTotalAmt(data, r) && !_elCollExcluded(data, r, null); };
-  var catOf = function(r) { var s = r.signal; return _elIsThru(s) ? "スルー" : _elIsProvisional(s) ? "仮シグナル" : !_elInclTotalAmt(data, r) ? "選定外" : _elCollExcluded(data, r, null) ? "被り選外" : "合計に入る"; };
-  var n1 = 0, s1 = 0, n2 = 0, s2 = 0, byM = {}, byC = {};
-  hits.forEach(function(h) {
-    var ok = inTot(h.r), ym = String(h.r.date || "").slice(0, 7), c = catOf(h.r);
-    if (ok) { n1++; s1 += h.b.saved; } else { n2++; s2 += h.b.saved; }
-    var m = byM[ym] || (byM[ym] = { n: 0, s: 0, n2: 0, s2: 0 }); if (ok) { m.n++; m.s += h.b.saved; } else { m.n2++; m.s2 += h.b.saved; }
-    var k = (h.b.thru ? "スルー" : "確度" + (h.r.signal.kakudo || "未設定")) ; byC[k] = (byC[k] || 0) + 1;
+  var _uCand = useState(false), showCand = _uCand[0], setShowCand = _uCand[1];
+  var hits = [], cands = [], byM = {}, nKd = 0, nMiss = 0;
+  recs.forEach(function(r) {
+    if (!r || !r.signal) return;
+    var k = _elKikiOf(r.signal);
+    if (k.length) {
+      hits.push(r); if (k.indexOf("kd") >= 0) nKd++; if (k.indexOf("miss") >= 0) nMiss++;
+      var ym = String(r.date || "").slice(0, 7), m = byM[ym] || (byM[ym] = { n: 0, kd: 0, miss: 0 }); m.n++; if (k.indexOf("kd") >= 0) m.kd++; if (k.indexOf("miss") >= 0) m.miss++;
+    } else if (_elBigAvoid(data, r.signal)) cands.push(r);
   });
+  var _byNew = function(a, b) { return (b.date + (b.signal.time || "")).localeCompare(a.date + (a.signal.time || "")); };
   var _save = function() { var v = Number(thIn); if (!save || isNaN(v) || v <= 0) return; save(function(prev) { return Object.assign({}, prev, { custom: Object.assign({}, prev.custom || {}, { bigLossYen: Math.round(v) }) }); }); };
   var head = React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 8 } },
     React.createElement("span", { style: { fontSize: 13, fontWeight: 800, color: "#0F766E" } }, "🛡 危機一髪"),
-    React.createElement("span", { style: { fontSize: 11, color: "#666" } }, "大損失の線：−"),
+    React.createElement("span", { style: { fontSize: 11, color: "#666" } }, "候補を出す大損失の線：−"),
     React.createElement("input", { type: "number", value: thIn, onChange: function(e) { setThIn(e.target.value); }, style: { width: 80, fontSize: 12, padding: "2px 4px", border: "1px solid #ddd", borderRadius: 5 } }),
     React.createElement("span", { style: { fontSize: 11, color: "#666" } }, "円（1000株換算）"),
     Number(thIn) !== th ? React.createElement("button", { type: "button", onClick: _save, style: { fontSize: 11, padding: "2px 10px", border: "1px solid #5EEAD4", background: "#F0FDFA", borderRadius: 5, cursor: "pointer", color: "#0F766E", fontWeight: 700 } }, "保存") : null);
   var note = React.createElement("div", { style: { fontSize: 10, color: "#6B7280", lineHeight: 1.6, marginBottom: 8 } },
-    "もう一方の入り方なら想定損益が −" + th.toLocaleString() + "円以下だったのに、実際は大損失にならなかった記録。もう一方＝ふつうの記録は確度A（基準ラインで即指値・確定待ちなし・分割なし・1000株）、スルーは記録の確度どおりにエントリーしていたら（1000株）。どちらも×宣言は無視。回避額＝実際 − もう一方。合計の損益には影響しません。");
+    "記録フォームで「何が危機一髪だったか」を選んだ記録。種類＝確度（確度を間違えれば大損失）／スルー・見逃し（見送り）（実エントリーしていたら大損失）。候補＝計算で当てはまるがまだ選んでいない記録（確度A、または記録の確度どおりに入っていたら −" + th.toLocaleString() + "円以下・1000株・×宣言は無視）。合計の損益には影響しません。");
   var kpi = React.createElement("div", { style: { display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 8 } },
-    _elv2Card("合計に入る記録", React.createElement("span", null, n1 + "件"), "#0F766E", "回避額 " + _elPnlFmt(Math.round(s1))),
-    _elv2Card("それ以外（スルー・選定外・仮・被り選外）", React.createElement("span", null, n2 + "件"), "#64748B", "回避額 " + _elPnlFmt(Math.round(s2))),
-    _elv2Card("内訳", React.createElement("span", { style: { fontSize: 11 } }, Object.keys(byC).map(function(k) { return k + " " + byC[k]; }).join("・") || "—"), "#334155"));
+    _elv2Card("危機一髪", React.createElement("span", null, hits.length + "件"), "#0F766E", "確度 " + nKd + "・スルー/見逃し " + nMiss),
+    _elv2Card("候補（未選択）", React.createElement("span", null, cands.length + "件"), "#64748B", "記録を開いて種類を選ぶと危機一髪に"));
   var yms = Object.keys(byM).sort().reverse();
-  var mt = yms.length ? _elv2Table(["月", "合計に入る記録", "回避額", "それ以外", "回避額"], yms.map(function(ym) { var m = byM[ym];
-    return React.createElement("tr", { key: ym }, _elv2Td(ym.replace("-", "/"), { fontWeight: 700 }), _elv2Td(m.n + "件"), _elv2Td(React.createElement("b", { style: { color: _elPnlColor(m.s) } }, _elPnlFmt(Math.round(m.s)))), _elv2Td(m.n2 + "件", { color: "#64748B" }), _elv2Td(_elPnlFmt(Math.round(m.s2)), { color: "#64748B" })); })) : null;
-  var list = hits.length ? props.recTable(hits.map(function(h) { return h.r; }).sort(function(a, b) { return (b.date + (b.signal.time || "")).localeCompare(a.date + (a.signal.time || "")); })) : React.createElement("div", { style: { color: "#bbb", textAlign: "center", padding: "16px 0", fontSize: 12 } }, "この期間に危機一髪の記録はありません");
-  return React.createElement("div", null, head, note, kpi, mt, React.createElement("div", { style: { marginTop: 10, fontSize: 11.5, fontWeight: 800, color: "#475569" } }, "記録（" + hits.length + "件・新しい順）"), list);
+  var mt = yms.length ? _elv2Table(["月", "危機一髪", "確度", "スルー・見逃し"], yms.map(function(ym) { var m = byM[ym];
+    return React.createElement("tr", { key: ym }, _elv2Td(ym.replace("-", "/"), { fontWeight: 700 }), _elv2Td(m.n + "件"), _elv2Td(m.kd + "件"), _elv2Td(m.miss + "件")); })) : null;
+  var list = hits.length ? props.recTable(hits.sort(_byNew)) : React.createElement("div", { style: { color: "#bbb", textAlign: "center", padding: "16px 0", fontSize: 12 } }, "この期間に危機一髪の記録はありません");
+  var candEl = cands.length ? React.createElement("div", { style: { marginTop: 12 } },
+    React.createElement("button", { type: "button", onClick: function() { setShowCand(!showCand); }, style: { fontSize: 11.5, fontWeight: 700, padding: "3px 10px", border: "1px solid #CBD5E1", borderRadius: 6, background: "#fff", cursor: "pointer", color: "#475569" } }, (showCand ? "▼ " : "▶ ") + "候補（まだ選んでいない記録）" + cands.length + "件"),
+    showCand ? props.recTable(cands.sort(_byNew), "bigavc_") : null) : null;
+  return React.createElement("div", null, head, note, kpi, mt, React.createElement("div", { style: { marginTop: 10, fontSize: 11.5, fontWeight: 800, color: "#475569" } }, "記録（" + hits.length + "件・新しい順）"), list, candEl);
 }
 function _ElRnAdjBoard(props) {
   var recs = props.recs || [], aiOf = props.aiOf, data = props.data || {}, save = props.save;
@@ -5793,7 +5795,7 @@ function _elOsTradeMini(recs, aiOf, opts) {
         (function() { var _sigs = (s.tags && s.tags.length > 0 ? s.tags : (s.categories && s.categories.length > 0 ? s.categories : [])); if (!_sigs.length) return "—"; return React.createElement("div", { style: { display: "flex", flexDirection: "column", alignItems: "center", gap: 1 } }, _sigs.map(function(_t, _i) { return _sigNameNode(_t, _i); })); })()),
       _elKakudoTd(s, _bb),
       _elLineCell(s, a, c, _bb),
-      React.createElement("td", { style: { padding: "1px 4px", textAlign: "center", fontSize: 11, whiteSpace: "nowrap", borderBottom: _bb, borderRight: _bb } }, _elEntryCell(s, entered, a, c)),
+      React.createElement("td", { style: { padding: "1px 4px", textAlign: "center", fontSize: 11, whiteSpace: "nowrap", borderBottom: _bb, borderRight: _bb } }, _elEntryCell(s, entered, a, c, undefined, r.date)),
       _elPnlDetailCells(s, a, c, _bb, "1px 3px", "1px 5px"),
       React.createElement("td", { style: { padding: "1px 3px", textAlign: "center", fontSize: 11, borderBottom: _bb, whiteSpace: "nowrap" } },
         _elRPnlDispW(realPnl, gReal, 72, false, _elPer100Of(realPnl, s)))
@@ -9176,7 +9178,7 @@ function EntryLogViewBody(_ref_elv2, legacy, setLegacy) {
           _td(_elSigCell(s, "flex-start", true), { textAlign: "left" }),
           _td(_elKakudoCell(s), { width: "1%" }),
           _td(_elLineInner(s, a.alpha, a.cutLine), { padding: "1px 2px", width: "1%" }),
-          _td(_elEntryCell(s, entered, a.alpha, a.cutLine, "#C0392B")),
+          _td(_elEntryCell(s, entered, a.alpha, a.cutLine, "#C0392B", r.date)),
           _td(React.createElement(React.Fragment, null, _elHold2AmtNode(s, a.alpha, a.cutLine), _elRideMiniNode(s, a.alpha, a.cutLine)), { background: "#FFFBF0" }),
           React.createElement("td", { key: "dtl", colSpan: 2, style: { padding: "4px 6px", textAlign: "left", fontSize: 11, borderTop: "1px solid #f0ede8", background: "#F8FBFE" } }, _elDetailFlowStack(s, a.alpha, a.cutLine)),
           _td(_elHoldMinNode(s, a.alpha, a.cutLine))
@@ -10837,7 +10839,7 @@ function EntryLogViewBody(_ref_elv2, legacy, setLegacy) {
   } else if (view === "bigav" && _isAllStock) {
     // 🛡 危機一髪 2026-11-29。母数＝画面上部の期間選択の全記録（v2）。スルー・選定外・仮・被り選外も含め、表の中で分けて数える。
     var _baRecs = filtered.filter(function(r) { return r && r.signal && _epIsV2(r.signal); });
-    _tabBody = _cardify([_elCard(React.createElement(_ElBigAvoidBoard, { recs: _baRecs, data: data, save: save, recTable: function(rs) { return _recTable(rs, "full", "bigav_"); } }))]);
+    _tabBody = _cardify([_elCard(React.createElement(_ElBigAvoidBoard, { recs: _baRecs, data: data, save: save, recTable: function(rs, pf) { return _recTable(rs, "full", pf || "bigav_"); } }))]);
   } else if (view === "prov" && _isAllStock) {
     // 🌱 仮シグナル 2026-11-26（ユーザー指示「仮シグナルの場所がおかしい」→📊集計から専用タブへ）。中身は従来の _provMonSection（母数＝画面上部の期間選択）。
     var _pvEl = _provMonSection(filtered);

@@ -7166,7 +7166,7 @@ function DayView(_ref57) {
             _elKakudoTd(s, "1px solid #f0ede6", "4px 6px"),
             _elLineCell(s, _aiTr.alpha, _aiTr.cutLine, "1px solid #f0ede6"),
             React.createElement("td", { style: { padding: "4px 6px", textAlign: "center", fontSize: 11, whiteSpace: "nowrap", borderBottom: "1px solid #f0ede6", borderRight: "1px solid #f0ede6", width: "1%" } },
-              _elEntryCell(s, entered, _aiTr.alpha, _aiTr.cutLine, "#C0392B")),
+              _elEntryCell(s, entered, _aiTr.alpha, _aiTr.cutLine, "#C0392B", r.date)),
             _elPnlDetailCells(s, _aiTr.alpha, _aiTr.cutLine, "1px solid #f0ede6", "4px 6px", "1px 5px"),
             React.createElement("td", { style: { padding: "4px 6px", textAlign: "center", fontSize: 11, whiteSpace: "nowrap", borderBottom: "1px solid #f0ede6" } }, _trRPnlDisp(realPnl, realGrade, realPnlN != null && _sh > 0 ? realPnlN : null))   // 2026-08-05 採用αチップはα値欄へ移設
           )
@@ -7546,7 +7546,7 @@ function DayView(_ref57) {
           _elKakudoTd(s, bb),
           _elLineCell(s, _alphaRec, _cutLrec, bb),
           React.createElement("td", { style: { padding: "1px 4px", textAlign: "center", fontSize: 11, whiteSpace: "nowrap", borderBottom: bb, borderRight: "1px solid #e8e5de", width: "1%" } },
-            _elEntryCell(s, entered, _alphaRec)),
+            _elEntryCell(s, entered, _alphaRec, undefined, undefined, r.date)),
           React.createElement("td", { style: { padding: "1px 3px", textAlign: "center", fontSize: 11, borderBottom: bb, borderRight: "1px solid #e8e5de", whiteSpace: "nowrap", background: "#FFFBF0" } },
             _elHold2AmtNode(s, _alphaRec, _cutLrec), _elRideMiniNode(s, _alphaRec, _cutLrec)),
           React.createElement("td", { colSpan: 2, style: { padding: "1px 5px", textAlign: "left", fontSize: 11, borderBottom: bb, borderRight: "1px solid #e8e5de", background: "#F8FBFE" } },

@@ -4804,7 +4804,7 @@ function EntrySignalSection(_ref_es) {
                 _elKakudoTd(s, "1px solid #f0ede6"),
                 _elLineCell(s, _avH, _cutLH, "1px solid #f0ede6"),
                 React.createElement("td", { style: { padding: "1px 4px", textAlign: "center", fontSize: 11, whiteSpace: "nowrap", borderBottom: "1px solid #f0ede6", borderRight: "1px solid #f0ede6", width: "1%" } },
-                  _elEntryCell(s, entered, _avH)),
+                  _elEntryCell(s, entered, _avH, undefined, undefined, date)),
                 React.createElement("td", { style: { padding: "1px 3px", textAlign: "center", fontSize: 11, whiteSpace: "nowrap", borderBottom: "1px solid #f0ede6", borderRight: "1px solid #f0ede6", background: "#FFFBF0" } },
                   _elHold2AmtNode(s, _avH, _cutLH), _elRideMiniNode(s, _avH, _cutLH)),
                 React.createElement("td", { colSpan: 2, style: { padding: "1px 5px", textAlign: "left", fontSize: 11, borderBottom: "1px solid #f0ede6", borderRight: "1px solid #f0ede6", background: "#F8FBFE" } },
@@ -5127,7 +5127,7 @@ function WeeklyPnlPanel(_wpp) {
         _elSigCell(s, "center", true)),
       _elKakudoTd(s, _bb),
       _elLineCell(s, a, c, _bb),
-      React.createElement("td", { style: { padding: "1px 4px", textAlign: "center", fontSize: 11, whiteSpace: "nowrap", borderBottom: _bb, borderRight: _bb, width: "1%" } }, _elEntryCell(s, entered, a)),
+      React.createElement("td", { style: { padding: "1px 4px", textAlign: "center", fontSize: 11, whiteSpace: "nowrap", borderBottom: _bb, borderRight: _bb, width: "1%" } }, _elEntryCell(s, entered, a, undefined, undefined, r.date)),
       _elPnlDetailCells(s, a, c, _bb, "1px 3px", "1px 5px"),
       React.createElement("td", { style: { padding: "1px 3px", textAlign: "center", fontSize: 11, borderBottom: _bb, whiteSpace: "nowrap" } },
         _elRPnlDispW(realPnl, gReal, 72, false, _elPer100Of(realPnl, s)))
