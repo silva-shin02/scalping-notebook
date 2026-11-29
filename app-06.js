@@ -1718,7 +1718,7 @@ function _elPSelSummary(sel, opts) {
 // EP（水準線＋採用VAP・RN補正を足す前）がちょうど …50円（中RN）／…00円（大RN）／…000円（特大RN）の記録に、さらに −5〜+5円 足したら合計損益がどう変わるか。
 // 計算の正本は app-05 _rnTierOfRec／_rnPreAlpha／_rnRowsOf。設定 custom.rnAdj＝{mid,big,top} を保存（新規の記録フォームが自動で足す・EPナビに表示）。
 // props: recs（VAP値タブと同じ母数）・aiOf・data・save・recTable(recs, extra)。
-// ===== 🛡 大損失回避 2026-11-29（ユーザー要望）=====
+// ===== 🛡 危機一髪 2026-11-29（ユーザー要望）=====
 // recs＝期間内の全記録（スルー・選定外・仮シグナル・被り選外も）。判定は app-05 _elBigAvoid。合計に入る記録とそれ以外を分けて数える。
 function _ElBigAvoidBoard(props) {
   var recs = props.recs || [], data = props.data, save = props.save;
@@ -1737,7 +1737,7 @@ function _ElBigAvoidBoard(props) {
   });
   var _save = function() { var v = Number(thIn); if (!save || isNaN(v) || v <= 0) return; save(function(prev) { return Object.assign({}, prev, { custom: Object.assign({}, prev.custom || {}, { bigLossYen: Math.round(v) }) }); }); };
   var head = React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 8 } },
-    React.createElement("span", { style: { fontSize: 13, fontWeight: 800, color: "#0F766E" } }, "🛡 大損失回避"),
+    React.createElement("span", { style: { fontSize: 13, fontWeight: 800, color: "#0F766E" } }, "🛡 危機一髪"),
     React.createElement("span", { style: { fontSize: 11, color: "#666" } }, "大損失の線：−"),
     React.createElement("input", { type: "number", value: thIn, onChange: function(e) { setThIn(e.target.value); }, style: { width: 80, fontSize: 12, padding: "2px 4px", border: "1px solid #ddd", borderRadius: 5 } }),
     React.createElement("span", { style: { fontSize: 11, color: "#666" } }, "円（1000株換算）"),
@@ -1751,7 +1751,7 @@ function _ElBigAvoidBoard(props) {
   var yms = Object.keys(byM).sort().reverse();
   var mt = yms.length ? _elv2Table(["月", "合計に入る記録", "回避額", "それ以外", "回避額"], yms.map(function(ym) { var m = byM[ym];
     return React.createElement("tr", { key: ym }, _elv2Td(ym.replace("-", "/"), { fontWeight: 700 }), _elv2Td(m.n + "件"), _elv2Td(React.createElement("b", { style: { color: _elPnlColor(m.s) } }, _elPnlFmt(Math.round(m.s)))), _elv2Td(m.n2 + "件", { color: "#64748B" }), _elv2Td(_elPnlFmt(Math.round(m.s2)), { color: "#64748B" })); })) : null;
-  var list = hits.length ? props.recTable(hits.map(function(h) { return h.r; }).sort(function(a, b) { return (b.date + (b.signal.time || "")).localeCompare(a.date + (a.signal.time || "")); })) : React.createElement("div", { style: { color: "#bbb", textAlign: "center", padding: "16px 0", fontSize: 12 } }, "この期間に大損失回避の記録はありません");
+  var list = hits.length ? props.recTable(hits.map(function(h) { return h.r; }).sort(function(a, b) { return (b.date + (b.signal.time || "")).localeCompare(a.date + (a.signal.time || "")); })) : React.createElement("div", { style: { color: "#bbb", textAlign: "center", padding: "16px 0", fontSize: 12 } }, "この期間に危機一髪の記録はありません");
   return React.createElement("div", null, head, note, kpi, mt, React.createElement("div", { style: { marginTop: 10, fontSize: 11.5, fontWeight: 800, color: "#475569" } }, "記録（" + hits.length + "件・新しい順）"), list);
 }
 function _ElRnAdjBoard(props) {
@@ -8251,7 +8251,7 @@ function EntryLogViewBody(_ref_elv2, legacy, setLegacy) {
   // 未達タブのバッジ件数は、選択中シグナルの母数で数える（シグナル軸の下で _missCnt を定義 2026-07-01）。
   // 記録帳のサブタブ集合は表示中ピルで出し分け: 全銘柄合算「💰損益」は集計/期間のみ・各銘柄タブはフル分析タブ＋未達（銘柄別＝全項目を分析する方針）。2026-06-22
   var _tabs = _isAllStock
-    ? [["sum", "📊 集計"], ["prov", "🌱 仮シグナル"], ["bigav", "🛡 大損失回避"], ["ce", "⏳ 5分確定待ち"]].concat(legacy ? [] : [["alpha", "📐 VAP値"], ["rn", "🔢 RN補正"]]).concat([["mw", "📅 月間・週間"], ["sim", "🧮 シミュ"], ["proj", "📈 損益推移シミュレーター"]])   // 2026-07-20f 全銘柄一括シミュを期間の右に新設（ユーザー要望）。2026-08-05 損益推移シミュレーター（app-09.js）をシミュの右に追加。2026-08-12 「📆 期間」(view:"period")を「📅 月間・週間」(view:"mw")へ作り替え（ユーザー要望＝期間タブは使っていないので廃止し、その場所に月間/週間の分析テーブルを置く）
+    ? [["sum", "📊 集計"], ["prov", "🌱 仮シグナル"], ["bigav", "🛡 危機一髪"], ["ce", "⏳ 5分確定待ち"]].concat(legacy ? [] : [["alpha", "📐 VAP値"], ["rn", "🔢 RN補正"]]).concat([["mw", "📅 月間・週間"], ["sim", "🧮 シミュ"], ["proj", "📈 損益推移シミュレーター"]])   // 2026-07-20f 全銘柄一括シミュを期間の右に新設（ユーザー要望）。2026-08-05 損益推移シミュレーター（app-09.js）をシミュの右に追加。2026-08-12 「📆 期間」(view:"period")を「📅 月間・週間」(view:"mw")へ作り替え（ユーザー要望＝期間タブは使っていないので廃止し、その場所に月間/週間の分析テーブルを置く）
     : [["sum", "📊 集計"], ["alpha", legacy ? "📐 α値" : "📐 VAP値"], ["miss", "❌ 未達"], ["mw", "📅 月間・週間"], ["deep", "🔬 深掘り"], ["sim", "🧮 シミュ"]];
   // 2026-09-02 「🩹 補正要否」タブを撤去＝対象シグナル（既定「底つきライン」・_SPN_DEFAULT_SIGNALS）のタブ内へ移設（ユーザー指示「この補正は底つきラインでしか使わない」）。
   var _SIG_TABS = (legacy ? [] : [["vap", "📐 VAP値"]]).concat((legacy ? [["band", "💴 株価帯別"]] : []).concat(legacy ? [["uki", "⚡ 浮き足"], ["rn", "🔢 RN加算"]] : []));   // 2026-10-05 VAP枠に浮き足・RN加算は無い＝タブごと出さない。 2026-10-04 📐VAP値（シグナル別比較）を先頭に追加（8/20以降の枠のみ）。 2026-08-20b 「📥 確定待ち」はここに一度置いたが、ユーザー決定で💰損益タブ（_tabsの全銘柄側）へ移設した。   // 2026-08-18 %テーブル撤去にともない「⚡ 浮き足%」→「⚡ 浮き足」へ改称（中身は円建ての最適化表・記録一覧・🔁応用α換算）。   // 📡シグナル総合のサブタブ 2026-07-12（時間帯/曜日は2026-07-16撤去＝ユーザー不要）。RN→RN加算改名 2026-07-19。株価帯別を浮き足%の左へ移設 2026-07-22i（旧・全銘柄集計の分析軸トグルから移動）。損切りを株価帯別の右に追加 2026-07-27（銘柄別タブの🛑損切りは存続＝両方で見る・全銘柄側は株価帯で区切る＝円建ての損切り値を銘柄横断で混ぜても意味が壊れないように）
@@ -10835,7 +10835,7 @@ function EntryLogViewBody(_ref_elv2, legacy, setLegacy) {
       _elCard(React.createElement(_ElRnAdjBoard, { recs: _rnRecs, aiOf: _ai, data: data, save: save, recTable: function(rs, ex) { return _recTable(rs, "full", "rnadj_", null, null, ex); } }))
     ]);
   } else if (view === "bigav" && _isAllStock) {
-    // 🛡 大損失回避 2026-11-29。母数＝画面上部の期間選択の全記録（v2）。スルー・選定外・仮・被り選外も含め、表の中で分けて数える。
+    // 🛡 危機一髪 2026-11-29。母数＝画面上部の期間選択の全記録（v2）。スルー・選定外・仮・被り選外も含め、表の中で分けて数える。
     var _baRecs = filtered.filter(function(r) { return r && r.signal && _epIsV2(r.signal); });
     _tabBody = _cardify([_elCard(React.createElement(_ElBigAvoidBoard, { recs: _baRecs, data: data, save: save, recTable: function(rs) { return _recTable(rs, "full", "bigav_"); } }))]);
   } else if (view === "prov" && _isAllStock) {
