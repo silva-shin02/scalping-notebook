@@ -11125,6 +11125,7 @@ function EntryRecordForm(_ref_erf) {
   var _fXSkipLive = !!(isV2Form && _epFormState && _epFormState.judge === "x");   // 旧記録(非v2)はjudgeを持たない＝従来どおり必須
   // 見送りが点いているか 2026-10-18＝あり/スルーでなく、要審議なら見送り併用(fRevSkip)のとき。見送り理由欄・必須・保存の判定はこれが単一源。
   var _fSkipOn = !fEntered && fThru !== true && (fReview !== true || fRevSkip === true);
+  var _fMw = (fDate && String(fDate) >= _EL_MISS_SINCE) ? "見逃し" : "見送り";   // 2026-11-29 12/1以降の記録は「見逃し」（中身は見送りと同じ）
   var _skipMemoReq = !isEdit && !_indDataOnlyCand && _fEpIdxLive >= 0 && !_fXSkipLive;
   // 必須でないとき、なぜ任意なのかを画面に出すためのラベル（編集時は理由を出さない＝既存記録では常に任意なので説明不要）。
   // 未達(_fEpIdxLive<0)と×宣言は排他（未達ならjudgeは"miss"）なので、この順に並べても競合しない。
@@ -11653,7 +11654,7 @@ function EntryRecordForm(_ref_erf) {
       // 2026-08-18 2段構成化にともない、必須の対象は**①選択肢**（②詳細の文章は任意）。
       //   よくある理由は選択肢をタップするだけで済ませ、特殊な回だけ詳細を書く運用にするため。
       //   選択肢に無い理由のときは、その場で「＋追加」して選べる（UI側）。
-      if (_skipMemoReq && _fSkipOn && (fSkipReasons || []).filter(Boolean).length === 0) _vm.push("見送りの理由（選択肢）");
+      if (_skipMemoReq && _fSkipOn && (fSkipReasons || []).filter(Boolean).length === 0) _vm.push(_fMw + "の理由（選択肢）");
       if (!isEdit && fThru === true && (fThruReasons || []).filter(Boolean).length === 0) _vm.push("スルーの理由（選択肢）");   // 新規のスルーは必須 2026-10-17
       if (!isEdit && !fKakudo && fThru !== true) _vm.push("エントリー確度（A〜E）");
       if (!isEdit) fTags.forEach(function(t) { if (!(fSigTf || {})[t]) _vm.push("シグナルの分足（" + t + "）"); });   // 新規は必須 2026-11-22   // 新規のみ必須（スルーは除く）2026-11-20
@@ -13728,7 +13729,7 @@ function EntryRecordForm(_ref_erf) {
       React.createElement("div", { style: SH_ }, "実エントリー"),
       React.createElement("div", { style: { display: "flex", gap: 8, marginBottom: 8, flexWrap: "wrap" } },
         // 4択（2026-07-06→2026-07-14c 要審議追加）: あり/見送り/スルー/要審議。スルー=entered:false＋passThrough:true＝常に不算入（灰色・分析からも除外）。要審議=entered:false＋review:true＝無エントリー・2026-07-18gで合計にも算入（見送りと同じ）・分析母数にも算入（ピンク）。
-        [["あり", "y"], ["見送り", "n"], ["スルー", "t"], ["要審議", "r"]].map(function(kv) {
+        [["あり", "y"], [_fMw, "n"], ["スルー", "t"], ["要審議", "r"]].map(function(kv) {
           var label = kv[0], mode = kv[1];
           var on = mode === "y" ? (fEntered && !fThru && !fReview) : (mode === "n" ? _fSkipOn : (mode === "t" ? fThru === true : fReview === true));
           // 2026-10-18b 見送りと要審議も同時に付けられる（ユーザー要望）＝要審議が点いている間は見送りも押すたびにオン/オフ（fRevSkip）。見送りが点いた状態で要審議を押すと見送りは残る。
@@ -13750,7 +13751,7 @@ function EntryRecordForm(_ref_erf) {
               else if (mode === "t") { setFEntered(false); setFThru(!fThru); setFRevSkip(false); setFItemId(null); }
               else { setFRevSkip(!fReview && _fSkipOn); setFEntered(false); setFReview(!fReview); setFItemId(null); }   // 見送りが点いていたら要審議を付けても見送りを残す
             },
-            title: mode === "t" ? "シグナルは出たが判断の土俵に乗せなかった記録＝合計・データ分析に算入しない（一覧では灰色表示）" : (mode === "r" ? "判断を保留する記録＝見送りと同じく合計損益・データ分析に算入する（一覧ではピンク表示で区別）" : null),
+            title: mode === "t" ? "エントリーできると分かったうえで入らなかった記録＝合計・データ分析に算入しない（一覧では灰色表示）" : (mode === "r" ? "判断を保留する記録＝見送りと同じく合計損益・データ分析に算入する（一覧ではピンク表示で区別）" : null),
             style: {
               padding: "8px 14px", fontSize: 13, fontWeight: 600,
               border: on ? (reviewSel ? "1.5px solid #BE185D" : (thruSel ? "1.5px solid #475569" : "1.5px solid #1a1a1a")) : "1px solid #ddd",
@@ -13765,12 +13766,12 @@ function EntryRecordForm(_ref_erf) {
       // 必須は_skipMemoReq（新規かつ選定外でない）のときだけ＝編集と、日替わり銘柄の選定外は任意。
       _fSkipOn ? React.createElement(React.Fragment, null,
         React.createElement("div", { style: { marginBottom: 8, fontSize: 11, fontWeight: 600, color: "#1E40AF", background: "#EFF6FF", border: "1px solid #BFDBFE", borderRadius: 6, padding: "6px 9px" } },
-          "見送り＝合計損益・データ分析に算入されます（無エントリーなので仮想損益で算入）。"
+          (_fMw === "見逃し" ? "見逃し（そもそも気づかなかった）＝" : "見送り＝") + "合計損益・データ分析に算入されます（無エントリーなので仮想損益で算入）。"
             + (_skipMemoReq ? "新規記録では理由（選択肢）の選択が必須です。理由詳細の文章は任意です。"
               : (_skipOptReason === "選定外" ? "この銘柄はこの日の選定外（日替わり銘柄の候補）なので、理由の入力は任意です。"
                 : (_skipOptReason === "未達" ? "この記録は未達（α＝EPに到達していない）＝入りようが無かったので、理由の入力は任意です。"
                   : (_skipOptReason === "×宣言" ? "この記録はEPより手前の足で×を出している（E：×＝集計上ノートレード）＝降りると決めた理由は次足期待度×そのものなので、理由の入力は任意です。" : ""))))),
-        React.createElement("div", { style: SH_ }, "見送りの理由",
+        React.createElement("div", { style: SH_ }, _fMw + "の理由",
           _skipMemoReq ? React.createElement("span", { style: { color: "#DC2626", fontWeight: 800, marginLeft: 5, fontSize: 10 } }, "必須")
             : (_skipOptReason ? React.createElement("span", { style: { color: "#6B7280", fontWeight: 700, marginLeft: 5, fontSize: 10 } }, "任意（" + _skipOptReason + "）") : null),
           React.createElement("span", { style: { color: "#6B7280", fontWeight: 600, marginLeft: 6, fontSize: 10 } }, "複数選択できます")),
