@@ -6299,7 +6299,8 @@ function _elKikiLogo(sz, title, key) {
     React.createElement("path", { d: "M12.5 3.5 10.5 8l3 2.5-2.5 4 1.5 3", fill: "none", stroke: "#fff", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round" }));
 }
 function _elKikiOf(s) { var k = s && s.kiki; return Array.isArray(k) ? k.filter(function(x) { return x === "kd" || x === "miss"; }) : []; }
-var _EL_MISS_SINCE = "2026-12-01";   // この日以降の実エントリー「なし」（スルー以外）は「見逃し」と表示（中身は見送りと同じ）2026-11-29 ユーザー決定
+var _EL_MISS_SINCE = "2026-11-01";   // この日以降の実エントリー「なし」（スルー以外）は「見逃し」と表示（中身は見送りと同じ）2026-11-29 ユーザー決定（11/1から）
+var _EL_MISS_ANA_SINCE = "2026-12-01";   // 見逃しの分析（月間・週間の件数・コスト・理由なし、危機一髪の見逃しの件数・候補、これから作る見逃しの分析）は12/1以降の記録だけ 2026-11-29
 function _elMissWord(s, date) { return (s && s.passThrough === true) ? "スルー" : (date && String(date) >= _EL_MISS_SINCE ? "見逃し" : "見送り"); }
 function _elKikiTip(s, kind, date) {
   var v = _elBigAvoidVals(s); if (!v) return "🛡 危機一髪";
