@@ -2047,6 +2047,17 @@ function migrateData(d) {
   }
   // 選定銘柄方式の日の記録の合計算入を選定に揃える（毎回・冪等・2026-11-19 app-04 _dsSyncAllTrio）＝同期で届いた分も揃う。
   try { if (typeof _dsSyncAllTrio === "function") d = _dsSyncAllTrio(d); } catch(e) { console.warn("[migrateData] trio-sync error:", e); }
+  // 【一回性 _migReviewSkip1129・2026-11-29f ユーザー決定】要審議は4択と別のチェック欄に。要審議だけ（見送りもスルーも無い・実エントリーなし）の記録は「見送り＋要審議」に（合計の扱いは変わらない）。
+  if (!d._migReviewSkip1129) {
+    try {
+      var _rvCh = Object.assign({}, d.charts || {}), _rvN = 0;
+      Object.keys(_rvCh).forEach(function(ck) { var c = _rvCh[ck]; if (!c || !Array.isArray(c.signals)) return; var hit = false;
+        var ns = c.signals.map(function(sg) { if (!sg || sg.review !== true || sg.entered === true || sg.passThrough === true || sg.reviewSkip === true) return sg; hit = true; _rvN++; return Object.assign({}, sg, { reviewSkip: true }); });
+        if (hit) _rvCh[ck] = Object.assign({}, c, { signals: ns }); });
+      if (_rvN) { d.charts = _rvCh; console.log("[migrateData] 要審議だけの記録を見送り＋要審議に: " + _rvN + "件"); }
+      d._migReviewSkip1129 = true;
+    } catch(e) { console.warn("[migrateData] review-skip error:", e); }
+  }
   // 【一回性 _migCollPri1126・2026-11-26 ユーザー指示】時間被りの銘柄の優先順（SBG→フジクラ）を廃止。今その優先順で自動に決まっているグループは
   //   「今の結果のまま固定」＝選ばれている記録を手動選抜(data.collPick)として書き込む（過去の合計は変わらない）。以後の未選択は早い時刻の記録を仮に算入。app-05 未ロード時は次回へ回す。
   if (!d._migCollPri1126 && typeof _elCollisionExcludedSet === "function" && typeof _EL_COLL_USE_PRI !== "undefined") {

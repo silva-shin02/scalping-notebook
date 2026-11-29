@@ -3833,9 +3833,9 @@ function _elThruLbl(s) {
 // 2026-11-20 表の「エントリー」列（旧 取引）の言葉：エントリー／見送り／スルー／要審議。見送り・スルーと要審議は縦に並べる（要審議が下）。okCol＝エントリーの色（表ごと）。
 function _elTradeLbl(s, entered, okCol, date) {
   var _mk = function(k, txt, col) { return React.createElement("span", { key: k, style: { display: "block", color: col, fontWeight: 700, fontSize: 11, lineHeight: 1.25, whiteSpace: "nowrap" } }, txt); };
-  if (entered) return _mk("e", "エントリー", okCol || "#2E7D32");
   var _rv = _elIsReview(s);
-  var top = _elIsThru(s) ? _mk("t", "スルー", "#6B7280") : ((_rv && s.reviewSkip !== true) ? null : _mk("m", _elMissWord(s, date), "#999"));   // 2026-11-29 12/1以降は「見逃し」
+  if (entered) { var _e = _mk("e", "エントリー", okCol || "#2E7D32"); return _rv ? React.createElement("div", { style: { display: "inline-flex", flexDirection: "column", alignItems: "center" } }, _e, _mk("r", "要審議", "#DB2777")) : _e; }   // 2026-11-29f あり＋要審議
+  var top = _elIsThru(s) ? _mk("t", "スルー", "#6B7280") : _mk("m", _elMissWord(s, date), "#999");   // 2026-11-29f 要審議は4択と別の印＝言葉は常に出す   // 2026-11-29 12/1以降は「見逃し」
   var bot = _rv ? _mk("r", "要審議", "#DB2777") : null;
   if (top && bot) return React.createElement("div", { style: { display: "inline-flex", flexDirection: "column", alignItems: "center" } }, top, bot);
   return top || bot;
@@ -11132,7 +11132,7 @@ function EntryRecordForm(_ref_erf) {
   //      ⚠️任意にするだけ＝書きたいときは書ける。**保存済み記録の扱いも集計側も一切変えていない**（変えたのはこの必須判定だけ）。
   var _fXSkipLive = !!(isV2Form && _epFormState && _epFormState.judge === "x");   // 旧記録(非v2)はjudgeを持たない＝従来どおり必須
   // 見送りが点いているか 2026-10-18＝あり/スルーでなく、要審議なら見送り併用(fRevSkip)のとき。見送り理由欄・必須・保存の判定はこれが単一源。
-  var _fSkipOn = !fEntered && fThru !== true && (fReview !== true || fRevSkip === true);
+  var _fSkipOn = !fEntered && fThru !== true;   // 2026-11-29f 要審議はチェック欄（4択とは別）＝要審議でも見送り/見逃しは見送り/見逃し
   var _uMissed = useState(initSig.missed === true), fMissed = _uMissed[0], setFMissed = _uMissed[1];   // 見逃し（気づかなかった）2026-11-29e
   var _uEntPk = useState(!!isEdit), fEntPicked = _uEntPk[0], setFEntPicked = _uEntPk[1];   // 新規は実エントリーの選択が必須 2026-11-29e
   var _fMw = fMissed ? "見逃し" : "見送り";
@@ -13732,9 +13732,9 @@ function EntryRecordForm(_ref_erf) {
       React.createElement("div", { style: SH_ }, "実エントリー"),
       React.createElement("div", { style: { display: "flex", gap: 8, marginBottom: 8, flexWrap: "wrap" } },
         // 4択（2026-07-06→2026-07-14c 要審議追加）: あり/見送り/スルー/要審議。スルー=entered:false＋passThrough:true＝常に不算入（灰色・分析からも除外）。要審議=entered:false＋review:true＝無エントリー・2026-07-18gで合計にも算入（見送りと同じ）・分析母数にも算入（ピンク）。
-        [["あり", "y"], ["見逃し", "m"], ["見送り", "n"], ["スルー", "t"], ["要審議", "r"]].map(function(kv) {   // 2026-11-29e 5択（見送り＝自信がなくやめた／見逃し＝気づかなかった）
+        [["あり", "y"], ["見逃し", "m"], ["見送り", "n"], ["スルー", "t"]].map(function(kv) {   // 2026-11-29f 要審議は下のチェック欄へ   // 2026-11-29e 5択（見送り＝自信がなくやめた／見逃し＝気づかなかった）
           var label = kv[0], mode = kv[1];
-          var on = fEntPicked && (mode === "y" ? (fEntered && !fThru && !fReview) : (mode === "n" ? (_fSkipOn && !fMissed) : (mode === "m" ? (_fSkipOn && fMissed) : (mode === "t" ? fThru === true : fReview === true))));
+          var on = fEntPicked && (mode === "y" ? (fEntered && !fThru) : (mode === "n" ? (_fSkipOn && !fMissed) : (mode === "m" ? (_fSkipOn && fMissed) : fThru === true)));
           // 2026-10-18b 見送りと要審議も同時に付けられる（ユーザー要望）＝要審議が点いている間は見送りも押すたびにオン/オフ（fRevSkip）。見送りが点いた状態で要審議を押すと見送りは残る。
           // 2026-10-18 スルーと要審議は同時に付けられる（ユーザー要望）＝この2つは押すたびにオン/オフ。あり・見送りを押すと両方外れる。両方外すと見送り。集計はスルー優先（不算入）。
           var thruSel = mode === "t" && on;
@@ -13746,16 +13746,12 @@ function EntryRecordForm(_ref_erf) {
               if (mode === "m" || mode === "n") setFMissed(mode === "m");
               var _m0 = mode; if (mode === "m") mode = "n";   // 見逃しは見送りと同じ動き（missed だけ違う）
               // スルー選択で下の算入チェック（合計算入・データ算入）を自動で外す＝スルーは合計・分析とも常に不算入なので見た目も合わせる（ユーザー要望 2026-07-22g）。スルーから他へ戻すときは既定（候補ならデータのみ＝合計OFF/データON、それ以外はON/ON）へ復帰＝あり記録を誤って除外したまま保存しないように。
-              var _thNext = mode === "t" ? !fThru : (mode === "r" ? fThru : false);   // 押した後のスルー状態（要審議を押してもスルーは維持）
+              var _thNext = mode === "t";   // 押した後のスルー状態
               if (_thNext && !fThru) { setFIncl(false); setFInclData(false); }
               else if (!_thNext && fThru) { setFIncl(_indDataOnlyCand ? false : true); setFInclData(true); }
-              if (mode === "y") { setFEntered(true); setFThru(false); setFReview(false); setFRevSkip(false); }
-              else if (mode === "n") {
-                if (fReview && !fThru) setFRevSkip(!fRevSkip);   // 要審議と併用中はオン/オフ（外すと要審議だけ）
-                else { setFEntered(false); setFThru(false); setFReview(false); setFRevSkip(false); setFItemId(null); }
-              }
-              else if (mode === "t") { setFEntered(false); setFThru(!fThru); setFRevSkip(false); setFItemId(null); }
-              else { setFRevSkip(!fReview && _fSkipOn); setFEntered(false); setFReview(!fReview); setFItemId(null); }   // 見送りが点いていたら要審議を付けても見送りを残す
+              if (mode === "y") { setFEntered(true); setFThru(false); }
+              else if (mode === "n") { setFEntered(false); setFThru(false); setFItemId(null); }
+              else { setFEntered(false); setFThru(true); setFItemId(null); }
               mode = _m0;
             },
             title: mode === "t" ? "エントリーの可能性を認識したうえで、失敗する可能性が高いと考えてやめた記録＝合計・データ分析に算入しない（一覧では灰色表示）" : mode === "n" ? "エントリーしたかったが、自信がなくてやめた記録＝仮想損益で合計・データ分析に算入" : mode === "m" ? "そもそも気づかなかった記録＝仮想損益で合計・データ分析に算入" : (mode === "r" ? "判断を保留する記録＝見送りと同じく合計損益・データ分析に算入する（一覧ではピンク表示で区別）" : null),
@@ -13769,7 +13765,10 @@ function EntryRecordForm(_ref_erf) {
           }, label);
         })
       ),
-      !fEntered ? React.createElement("div", { style: { margin: "-2px 0 8px" } }, _fKikiChip("miss")) : null,   // 🛡 危機一髪（スルー／見逃し）実エントリーの選択肢の真下 2026-11-29c
+      React.createElement("div", { style: { margin: "-2px 0 8px", display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" } },
+        React.createElement("label", { title: "判断を保留して、あとで見直したい記録の印（合計の扱いは上の4択で決まる）", style: { display: "inline-flex", alignItems: "center", gap: 3, fontSize: 11.5, fontWeight: 800, color: "#DB2777", cursor: "pointer", whiteSpace: "nowrap", padding: "2px 6px" } },
+          "要審議", React.createElement("input", { type: "checkbox", checked: fReview === true, onChange: function() { setFReview(!fReview); }, style: { margin: "0 0 0 2px", cursor: "pointer" } })),   // 要審議はチェック欄 2026-11-29f
+        !fEntered ? _fKikiChip("miss") : null),   // 🛡 危機一髪（スルー／見逃し）実エントリーの選択肢の真下 2026-11-29c
       // 見送りの理由（2026-08-12）: 見送り＝あり/スルー/要審議のどれでもない既定状態のときだけ出す。
       // 必須は_skipMemoReq（新規かつ選定外でない）のときだけ＝編集と、日替わり銘柄の選定外は任意。
       _fSkipOn ? React.createElement(React.Fragment, null,
@@ -13983,8 +13982,7 @@ function EntryRecordForm(_ref_erf) {
       fReview ? React.createElement(React.Fragment, null,
         React.createElement("div", { style: { marginBottom: 8, fontSize: 11, fontWeight: 600, color: "#9D174D", background: "#FDF2F8", border: "1px solid #FBCFE8", borderRadius: 6, padding: "6px 9px" } },
           fThru ? "要審議（スルーと併用）＝スルーも選んでいるので、合計損益・データ分析には算入されません（スルー優先・一覧は灰色＋「審」）。"
-            : fRevSkip ? "要審議（見送りと併用）＝見送りの記録として理由も残しつつ、判断を保留する記録。合計損益・データ分析に算入されます（無エントリーなので仮想損益で算入・一覧ではピンク表示＋「審」）。"
-            : "要審議＝判断を保留する記録。見送りと同じく合計損益・データ分析に算入されます（無エントリーなので仮想損益で算入・一覧ではピンク表示で区別）。"),
+            : (fEntered ? "要審議（ありと併用）＝実際に入った記録で、判断をあとで見直したい印。合計の扱いはエントリーと同じです。" : "要審議＝判断を保留する記録の印。合計の扱いは上の選択（見逃し／見送り＝仮想損益で算入）どおりです。")),
         React.createElement("div", { style: SH_ }, "要審議の理由",
           !isEdit ? React.createElement("span", { style: { color: "#DC2626", fontWeight: 800, marginLeft: 5, fontSize: 10 } }, "必須") : null,
           React.createElement("span", { style: { color: "#6B7280", fontWeight: 600, marginLeft: 6, fontSize: 10 } }, "複数選択できます")),
