@@ -13732,7 +13732,7 @@ function EntryRecordForm(_ref_erf) {
       React.createElement("div", { style: SH_ }, "実エントリー"),
       React.createElement("div", { style: { display: "flex", gap: 8, marginBottom: 8, flexWrap: "wrap" } },
         // 4択（2026-07-06→2026-07-14c 要審議追加）: あり/見送り/スルー/要審議。スルー=entered:false＋passThrough:true＝常に不算入（灰色・分析からも除外）。要審議=entered:false＋review:true＝無エントリー・2026-07-18gで合計にも算入（見送りと同じ）・分析母数にも算入（ピンク）。
-        [["あり", "y"], ["見送り", "n"], ["見逃し", "m"], ["スルー", "t"], ["要審議", "r"]].map(function(kv) {   // 2026-11-29e 5択（見送り＝自信がなくやめた／見逃し＝気づかなかった）
+        [["あり", "y"], ["見逃し", "m"], ["見送り", "n"], ["スルー", "t"], ["要審議", "r"]].map(function(kv) {   // 2026-11-29e 5択（見送り＝自信がなくやめた／見逃し＝気づかなかった）
           var label = kv[0], mode = kv[1];
           var on = fEntPicked && (mode === "y" ? (fEntered && !fThru && !fReview) : (mode === "n" ? (_fSkipOn && !fMissed) : (mode === "m" ? (_fSkipOn && fMissed) : (mode === "t" ? fThru === true : fReview === true))));
           // 2026-10-18b 見送りと要審議も同時に付けられる（ユーザー要望）＝要審議が点いている間は見送りも押すたびにオン/オフ（fRevSkip）。見送りが点いた状態で要審議を押すと見送りは残る。
