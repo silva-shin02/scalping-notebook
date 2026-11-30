@@ -271,6 +271,8 @@ function App() {
     return function() { window.removeEventListener("online", _on); window.removeEventListener("offline", _off); };
   }, []);
   useEffect(function() { if (fbStatus === "ok") { try { _setSnLastSync(new Date()); } catch (e) {} } }, [fbStatus]);
+  // 確定待ちの記録に OS1〜OS5 の始値を CA から埋める（次の足の始値で約定）2026-11-30 app-05 _legOpenFill。同期が済んでから・記録が変わったら新しい記録だけ。
+  useEffect(function() { if (fbStatus !== "ok" || typeof _legOpenFill !== "function") return; var t = setTimeout(function() { try { _legOpenFill(function() { return dataRef.current; }, save, dataRef.current && dataRef.current.custom); } catch (e) { console.warn("[legOpen]", e); } }, 3000); return function() { clearTimeout(t); }; }, [fbStatus, data && data.charts]);
   // 同期エラーの表示 2026-10-27: app-01 の _fbSetErr/_fbClearErr が飛ばす "sn_fb_err" を受けて、バッジを「⚠️ 同期エラー」にし画面上部に赤い帯を出す（成功で自動的に消える・×で一時的に閉じられる）。
   var _uFbErr = useState(null), _fbErr = _uFbErr[0], _setFbErr = _uFbErr[1];
   var _uFbErrHide = useState(false), _fbErrHide = _uFbErrHide[0], _setFbErrHide = _uFbErrHide[1];
