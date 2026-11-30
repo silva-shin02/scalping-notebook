@@ -4365,6 +4365,81 @@ function _ce2OffDef(data) { var v = data && data.custom ? data.custom.ce2OffDef 
 // 2026-11-24 確度Dの②の方式：signal.ce2TopPx（株価）があれば「直上VAP②」、無ければ「EP①の約定値＋〇円」（ce2Off）。保存はどちらか一方だけ。
 function _ce2IsTop(s) { return !!(s && s.ce2TopPx != null && s.ce2TopPx !== "" && !isNaN(Number(s.ce2TopPx))); }
 function _ce2OffOf(s) { return (s && s.ce2Off != null && s.ce2Off !== "" && !isNaN(Number(s.ce2Off)) && Number(s.ce2Off) > 0) ? Number(s.ce2Off) : null; }
+// 2026-11-30 確定待ちで入るときは「次の足の始値」で約定（ユーザー指示）。始値は記録の legOpen＝{t:OS1の時刻, o:[OS1〜OS5の始値（株価）]}（CAの1分足から・_legOpenFromCa）。
+//   基準ライン比で返す。時刻が変わった記録・未取得は null＝従来どおり確定足の終値で約定。k＝足の番号（0=OS1〜4=OS5）。
+var _EP_LEG_K = { os1: 0, os2: 1, os3: 2, h1: 3, h2: 4 };
+function _epLegOpen(s, k) {
+  var lo = s && s.legOpen;
+  if (!lo || !Array.isArray(lo.o) || _snlTm(lo.t) == null || _snlTm(lo.t) !== _snlTm(s.time) || s.levelPrice == null || s.levelPrice === "") return null;
+  var v = lo.o[k], lv = Number(s.levelPrice);
+  if (v == null || v === "" || isNaN(Number(v)) || isNaN(lv)) return null;
+  return Math.round((Number(v) - lv) * 100) / 100;
+}
+// CAの1分足（_snlLoad の結果）から OS1〜OS5 の始値を拾う。1本も無ければ null。
+function _legOpenFromCa(ca, time) {
+  var b1 = _snlBars(ca, "1"), m = _snlTm(time);
+  if (m == null || !b1.length) return null;
+  var o = [], any = false;
+  for (var k = 0; k < 5; k++) { var i = _snlIdxAt(b1, _snlHm(m + k), "1"), v = (i >= 0 && b1[i].o != null && !isNaN(Number(b1[i].o))) ? Number(b1[i].o) : null; if (v != null) any = true; o.push(v); }
+  return any ? { t: _snlHm(m), o: o } : null;
+}
+// 過去の記録の始値を CA から埋める 2026-11-30（ユーザー選択「過去も全部変える」）。確定待ちを付けた記録で legOpen が無い（または時刻が変わった）ものを日ごとに順に読む。
+//   CAが無い日・読めなかった日はこの起動中は読み直さない（_legOpenTried）＝その記録は従来どおり確定足の終値で約定。保存はまとめて（20日ごと＋最後）。app-08 が同期の後に呼ぶ。
+var _legOpenTried = {}, _legOpenBusy = false;
+function _legOpenNeed(s) { return !!(s && s.ceOn === true && _snlTm(s.time) != null && s.levelPrice != null && s.levelPrice !== "" && !(s.legOpen && _snlTm(s.legOpen.t) === _snlTm(s.time))); }
+function _legOpenKey(ck, s) { return ck + "|" + (s.id || "") + "|" + _snlTm(s.time); }
+function _legOpenFill(getData, save, custom) {
+  if (_legOpenBusy) return;
+  var cfg = (typeof cfLoad === "function") ? cfLoad() : null, d = getData();
+  if (!cfg || !cfg.fbUrl || !d || !d.charts) return;
+  var todo = [];
+  Object.keys(d.charts).forEach(function(ck) {
+    var i = ck.lastIndexOf("_"); if (i < 0) return;
+    var st = ck.slice(0, i), dt = ck.slice(i + 1), c = d.charts[ck];
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dt) || !c || !Array.isArray(c.signals)) return;
+    if (c.signals.some(function(sg) { return _legOpenNeed(sg) && !_legOpenTried[_legOpenKey(ck, sg)]; })) todo.push([ck, st, dt]);
+  });
+  if (!todo.length) return;
+  _legOpenBusy = true;
+  var got = {}, nGot = 0;
+  var flush = function() {
+    if (!nGot) return;
+    var g = got; got = {}; nGot = 0;
+    save(function(prev) {
+      var ch = null;
+      Object.keys(g).forEach(function(ck) {
+        var c = (prev.charts || {})[ck]; if (!c || !Array.isArray(c.signals)) return;
+        var hit = false, ns = c.signals.map(function(sg) { if (!_legOpenNeed(sg)) return sg; var lo = _legOpenFromCa(g[ck], sg.time); if (!lo) return sg; hit = true; return Object.assign({}, sg, { legOpen: lo }); });
+        if (!hit) return;
+        if (!ch) ch = Object.assign({}, prev.charts);
+        ch[ck] = Object.assign({}, c, { signals: ns });
+      });
+      return ch ? Object.assign({}, prev, { charts: ch }) : prev;
+    });
+  };
+  var step = function(n) {
+    if (n >= todo.length) { flush(); _legOpenBusy = false; return; }
+    var ck = todo[n][0], st = todo[n][1], dt = todo[n][2], c0 = (getData().charts || {})[ck];
+    ((c0 && c0.signals) || []).forEach(function(sg) { if (_legOpenNeed(sg)) _legOpenTried[_legOpenKey(ck, sg)] = 1; });
+    var info = _caGetStockInfo(st, custom);
+    var p = (!info.caTicker && !info.code) ? Promise.resolve(null) : _caFetchMeta(cfg, false).then(function(meta) {
+      var cur = _caFilterByStockDate(meta, info.caTicker, dt, info.code)[0];
+      return cur ? _caFetchDraftData(cfg, cur.id) : null;
+    });
+    p.then(function(dd) {
+      var b1 = dd && dd.analysisData && dd.analysisData.bars_1m;
+      if (Array.isArray(b1) && b1.length) { got[ck] = { st: "ok", b1: b1 }; nGot++; if (nGot >= 20) flush(); }
+    }, function() {}).then(function() { setTimeout(function() { step(n + 1); }, 30); });
+  };
+  step(0);
+}
+// 確定足iの次の足の始値（基準ライン比）と足の番号。無ければ null。
+function _epNxOpenAt(s, legs, i) {
+  var nl = legs[i + 1]; if (!nl) return null;
+  var k = _EP_LEG_K[nl.role]; if (k == null) return null;
+  var o = _epLegOpen(s, k);
+  return o == null ? null : { idx: i + 1, px: o };
+}
 function _epResolve(s, alpha) {
   if (!_epIsV2(s) || alpha == null) return null;
   var legs = _epLegs(s);
@@ -4372,8 +4447,11 @@ function _epResolve(s, alpha) {
   var epIdx = -1, px = alpha, ce = false, top = false, skipIdx = -1, _ceOk = _epCeOn(s), _ceSeen = false;
   // 確度D の②（_elSplitDef が作る仮の記録・_epFrom＝①のEP足）2026-11-22：①が入った足から、①を持っている間（次足期待度○△）だけ指値を待つ。OS5まで。
   var _from = (s._epFrom != null) ? s._epFrom : 0, _to = (s._epFrom != null) ? legs.length : Math.min(3, legs.length);
+  if (s._ceV && s._epTo != null) _to = Math.min(legs.length, Math.max(_to, s._epTo));   // 2026-11-30 次の足の始値で入った仮の記録（EP足がOS4になることがある）
+  var nx = false, ceBar = -1;   // nx＝確定待ちで「次の足の始値」で入った・ceBar＝確定を待った足
   if (_ceOk && s.ceOn === true && s._epFrom == null && _snCloseEp(s)) {   // 2026-11-25 確定浮き足残り＝OS1の確定を待って必ず終値で入る（直上VAP・α判定なし）
     epIdx = 0; ce = true; px = (legs[0].c != null) ? Number(legs[0].c) : Number(alpha); _to = _from;
+    var _no0 = _epNxOpenAt(s, legs, 0); if (_no0) { ceBar = 0; epIdx = _no0.idx; px = _no0.px; nx = true; }   // 2026-11-30 次の足の始値で約定
   }
   for (var i = _from; i < _to; i++) {
     if (s._epFrom != null && i > (s._epHold0 != null ? s._epHold0 : _from)) { var _hx = _epNextExpAt(s, i - 1); if (_hx !== "○" && _hx !== "△") break; }   // ①を持っている間だけ
@@ -4386,12 +4464,12 @@ function _epResolve(s, alpha) {
         if (_tp != null && _tp > Number(alpha) && legs[i].h != null && Number(legs[i].h) >= _tp) { ce = true; top = true; px = _tp; epIdx = i; break; }   // 直上VAPに届いた＝即エントリー
         var _cc = legs[i].c;
         if (_cc != null && !(Number(_cc) > Number(alpha))) { skipIdx = i; if ((s.kakudo === "B" || s.kakudo === "F") && s._epFrom == null) _to = Math.min(_to, i + 2); continue; }   // 確定足の終値がα以下＝その足では入らない。2026-11-24 確度BのEP②は次の足1本だけα値で待ち、届かなければ未達（ユーザー指示・C・Dの①は従来どおりOS3まで）
-        if (_cc != null) { ce = true; px = Number(_cc); }                                // 終値未入力は従来どおりα値で約定（保存時は必須）
+        if (_cc != null) { ce = true; px = Number(_cc); var _noI = _epNxOpenAt(s, legs, i); if (_noI) { ceBar = i; epIdx = _noI.idx; px = _noI.px; nx = true; break; } }   // 終値未入力は従来どおりα値で約定（保存時は必須）。2026-11-30 次の足の始値が分かればその足で始値約定
       }
       epIdx = i; break;
     }
   }
-  if (epIdx < 0) return { epIdx: -1, ep: null, h1: null, h2: null, judge: "miss", legs: legs, px: null, ce: false, top: false, skipIdx: skipIdx };
+  if (epIdx < 0) return { epIdx: -1, ep: null, h1: null, h2: null, judge: "miss", legs: legs, px: null, ce: false, top: false, skipIdx: skipIdx, nx: false, ceBar: -1 };
   // 2026-08-05r ×宣言の判定を次足期待度の正本(_epNextExpAt)へ統一（ユーザー報告のバグ修正）。
   //   旧: legs[j].exp（＝レガシーの os1Exp/os2Exp）だけを見ていた。ところが os1Exp/os2Exp は保存時に
   //   「保存時点のEP位置」でゲートされる（_useOs2/_useOs3・app-05のフォーム保存）ため、保存時EPがOS1/OS2だと
@@ -4400,8 +4478,8 @@ function _epResolve(s, alpha) {
   //   _epNextExpAt は ①nextExp(j+1) ②レガシー導出（待ち足は legs[j].exp）の順で読むので、
   //   nextExpN を持たない旧記録は従来と完全に同じ値になる＝後方互換。
   var xBefore = false;
-  for (var j = 0; j < epIdx; j++) { if (_epNextExpAt(s, j) === "×") xBefore = true; }
-  return { epIdx: epIdx, ep: legs[epIdx], h1: legs[epIdx + 1] || null, h2: legs[epIdx + 2] || null, judge: xBefore ? "x" : "ok", legs: legs, px: px, ce: ce, top: top, skipIdx: skipIdx };
+  for (var j = 0; j < (nx ? ceBar : epIdx); j++) { if (_epNextExpAt(s, j) === "×") xBefore = true; }   // 次の足の始値で入ったときは確定を待った足より前だけ（従来と同じ範囲）
+  return { epIdx: epIdx, ep: legs[epIdx], h1: legs[epIdx + 1] || null, h2: legs[epIdx + 2] || null, judge: xBefore ? "x" : "ok", legs: legs, px: px, ce: ce, top: top, skipIdx: skipIdx, nx: nx, ceBar: ceBar };
 }
 // 確定足エントリーの仮の記録（損益・損切りの正本関数に渡す用）。約定値(終値)とαの差dだけEP足以降の足を下げる＝(α−終値')=(約定値−終値)・(高値'−α)=(高値−約定値)。
 //   EP足の高値はα+0.01（到達はするが損切りに触れない＝接触は次の足から）・入らなかった確定足の高値はα−0.01（到達しない）。
@@ -4432,10 +4510,10 @@ function _epCeView(s, alpha) {
   var r = _epResolve(s, A), v = s;
   if (r && (r.ce || r.skipIdx >= 0)) {
     var d = r.ce ? (r.px - A) : 0;
-    v = Object.assign({}, s, { _ceV: true, _ceD: d });
+    v = Object.assign({}, s, { _ceV: true, _ceD: d, _epTo: r.nx ? r.epIdx + 1 : null });
     r.legs.forEach(function(lg, i) {
       var h = lg.h, c = lg.c;
-      if (i === r.skipIdx) h = A - 0.01;
+      if (i === r.skipIdx || (r.nx && i === r.ceBar)) h = A - 0.01;   // 確定を待った足は入らない（次の足の始値で入る）
       else if (r.ce && i >= r.epIdx) {
         if (h != null) h = h - d;
         if (c != null) c = c - d;
@@ -4474,7 +4552,7 @@ function _elCeInfo(s, alpha, cutLine) {
   if (!r || (!r.ce && r.skipIdx < 0)) return null;
   var base = Object.assign({}, s, { ceOn: undefined });
   var a = _elHoldFinalParts(s, alpha, cutLine).main, b = _elHoldFinalParts(base, alpha, cutLine).main;
-  return { ce: r.ce, top: !!r.top, skipIdx: r.skipIdx, epIdx: r.epIdx, px: r.ce ? r.px : null, diff: (a || 0) - (b || 0) };
+  return { ce: r.ce, top: !!r.top, nx: !!r.nx, ceBar: r.ceBar, skipIdx: r.skipIdx, epIdx: r.epIdx, px: r.ce ? r.px : null, diff: (a || 0) - (b || 0) };
 }
 // ===== ⏳ 確定待ち（反実仮想）2026-11-12（2026-11-12b 画面は「5分確定待ち」＝エントリー足が5分確定足の記録だけ・絞りは app-06 _ElAllCeSection）=====
 // ユーザー要望「すべてエントリー足で確定待ちしたら、EPより高いところで確定した数・確率と損益比較」。仕様はユーザー決定（選択肢）:
@@ -5004,10 +5082,10 @@ function _elCeBadge0(s, alpha, cutLine) {
 }
 function _elCeBadgeCore(s, alpha, cutLine, ci) {
   var d = ci.diff;
-  if (cutLine == null) return React.createElement("span", { title: ci.top ? "直上VAP：確定を待つ間に直上VAPへ届いたので、その値で約定" : ci.ce ? "確定待ち：EP足の終値で約定" : "確定待ち：終値がα以下のためその足では入らず", style: { fontSize: 9, fontWeight: 800, color: "#0E7490", background: "#ECFEFF", border: "1px solid #67E8F9", borderRadius: 4, padding: "0 4px", whiteSpace: "nowrap", lineHeight: 1.5 } }, ci.top ? "直上VAP" : ci.ce ? "確定待ち" : "確定待ち・入らず");   // 損切り値が分からない表では差額を出さない
+  if (cutLine == null) return React.createElement("span", { title: ci.top ? "直上VAP：確定を待つ間に直上VAPへ届いたので、その値で約定" : ci.ce ? (ci.nx ? "確定待ち：OS" + (ci.ceBar + 1) + "の確定を待ち、次の足（OS" + (ci.epIdx + 1) + "）の始値で約定" : "確定待ち：EP足の終値で約定") : "確定待ち：終値がα以下のためその足では入らず", style: { fontSize: 9, fontWeight: 800, color: "#0E7490", background: "#ECFEFF", border: "1px solid #67E8F9", borderRadius: 4, padding: "0 4px", whiteSpace: "nowrap", lineHeight: 1.5 } }, ci.top ? "直上VAP" : ci.ce ? "確定待ち" : "確定待ち・入らず");   // 損切り値が分からない表では差額を出さない
   return React.createElement("span", {
     title: ci.top ? ("直上VAP：EP足（OS" + (ci.epIdx + 1) + "）で直上VAPに届いたので、その値で約定。α値約定と比べた想定損益の差 " + (d > 0 ? "+" : "") + d.toLocaleString() + "円")
-      : ci.ce ? ("確定待ち：EP足（OS" + (ci.epIdx + 1) + "）の終値で約定。α値約定と比べた想定損益の差 " + (d > 0 ? "+" : "") + d.toLocaleString() + "円")
+      : ci.ce ? ((ci.nx ? "確定待ち：OS" + (ci.ceBar + 1) + "の確定を待ち、次の足（OS" + (ci.epIdx + 1) + "）の始値で約定。" : "確定待ち：EP足（OS" + (ci.epIdx + 1) + "）の終値で約定。") + "α値約定と比べた想定損益の差 " + (d > 0 ? "+" : "") + d.toLocaleString() + "円")
       : ("確定待ち：OS" + (ci.skipIdx + 1) + "の終値がα以下のためその足では入らず。α値約定と比べた想定損益の差 " + (d > 0 ? "+" : "") + d.toLocaleString() + "円"),
     style: { display: "inline-flex", alignItems: "center", gap: 2, fontSize: 9, fontWeight: 800, color: "#0E7490", background: "#ECFEFF", border: "1px solid #67E8F9", borderRadius: 4, padding: "0 4px", whiteSpace: "nowrap", lineHeight: 1.5 }
   }, ci.top ? "直上VAP" : ci.ce ? "確定待ち" : "確定待ち・入らず",
@@ -7113,9 +7191,9 @@ function _elSplitDef(s, alpha) {
     if (off == null && _snCloseEp(s)) off = _ce2OffDef(null);
     if (top2) {   // 2026-11-24 直上VAP②（株価指定・VAP補正あり）。①と同じく①が入った瞬間から（終値で入ったら次の足から）。①の約定値以下なら②は入らない（ユーザー選択）
       off = null; a2 = _epCe2Rel(s);
-      if (ok1 && a2 != null) { if (a2 <= Number(r1.px)) le1 = true; else from = (r1.ce && !r1.top) ? r1.epIdx + 1 : r1.epIdx; }
+      if (ok1 && a2 != null) { if (a2 <= Number(r1.px)) le1 = true; else from = (r1.ce && !r1.top && !r1.nx) ? r1.epIdx + 1 : r1.epIdx; }
     }
-    else if (off != null) { if (ok1) { a2 = Math.round((Number(r1.px) + off) * 100) / 100; from = (r1.ce && !r1.top) ? r1.epIdx + 1 : r1.epIdx; } else a2 = Math.round((A + off) * 100) / 100; }
+    else if (off != null) { if (ok1) { a2 = Math.round((Number(r1.px) + off) * 100) / 100; from = (r1.ce && !r1.top && !r1.nx) ? r1.epIdx + 1 : r1.epIdx; } else a2 = Math.round((A + off) * 100) / 100; }
     if (a2 != null) d = { kd: "D", w: w, sA: Object.assign({}, s, { _splitPart: 1 }), aA: A, sC: Object.assign({}, s, { ceOn: undefined, _epFrom: from, _epHold0: ok1 ? r1.epIdx : null, _splitPart: 2 }), aC: a2, off: off, top2: top2, le1: le1 };   // _splitPart＝分けた片方（もう混ぜない）
   }
   if (_EL_SPLIT_CACHE) { if (!m) { m = {}; _EL_SPLIT_CACHE.set(s, m); } m[key] = d; }
@@ -11061,6 +11139,13 @@ function EntryRecordForm(_ref_erf) {
   var _fEp2SaveAdj = (_fEp2Cur && fEp2Adj != null && _vapMode && fVap !== "") ? fEp2Adj : null;
   var _fEp2SaveRn = _fEp2Cur ? ((fEp2Rn != null || !isEdit) ? _fEp2Cur.rn : null) : null;
   // 2026-11-20z4 Bは EP の位置・H1/H2 を①（基準ライン＝確定待ちしない）で決める（_epFormState）。②の確定待ちの表示だけ _epFormStateCe。
+  // 2026-11-30 OS1〜OS5の始値（確定待ちは次の足の始値で約定）：CAの1分足が読めていればそこから・無ければ保存済み（時刻が同じときだけ）
+  var _fLegOpen = (function() {
+    var o = (caLine && caLine.st === "ok") ? _legOpenFromCa(caLine, fTime) : null;
+    if (o) return o;
+    var lo = isEdit ? initSig.legOpen : null;
+    return (lo && _snlTm(lo.t) != null && _snlTm(lo.t) === _snlTm(fTime)) ? lo : null;
+  })();
   var _mkEpFS = function(_useCe) {
     if (!isV2Form) return null;
     var _av = _fAlpha;
@@ -11088,17 +11173,22 @@ function EntryRecordForm(_ref_erf) {
       }
       epIdx = _ki; break;
     }
+    var nx = false, ceBar = -1, _nxPx = null;   // 2026-11-30 確定待ちで終値＞α → 次の足の始値で約定・EP足は次の足（_epResolve と同じ）
+    if (_useCe && ce && !top && epIdx >= 0 && epIdx < 4 && _fLegOpen) {
+      var _nv = _fLegOpen.o[epIdx + 1], _lvN = parseFloat(fLevelPrice);
+      if (_nv != null && !isNaN(Number(_nv)) && !isNaN(_lvN)) { ceBar = epIdx; epIdx = epIdx + 1; nx = true; _nxPx = Math.round((Number(_nv) - _lvN) * 100) / 100; }
+    }
     var showOs2 = _av != null && _o1 != null && epIdx !== 0;
     var showOs3 = showOs2 && _o2 != null && epIdx !== 1;
-    var judge = epIdx === 0 ? "ok"
-      : epIdx === 1 ? (fNxs[0] === "×" ? "x" : "ok")
-      : epIdx === 2 ? ((fNxs[0] === "×" || fNxs[1] === "×") ? "x" : "ok")
+    var judge = epIdx >= 0 ? (function() { for (var _jx = 0; _jx < (nx ? ceBar : epIdx); _jx++) { if (fNxs[_jx] === "×") return "x"; } return "ok"; })()
       : (_o3 != null ? "miss" : null);
-    var epHigh = epIdx === 0 ? _o1 : epIdx === 1 ? _o2 : epIdx === 2 ? _o3 : null;
+    var _hN = function(v, sg) { return (v !== "" && v != null && !isNaN(Number(v))) ? (sg === "+" ? -Number(v) : Number(v)) : null; };   // OS4・OS5（hold欄）は符号の向きが逆（_epLegs と同じ）
+    var epHigh = epIdx === 0 ? _o1 : epIdx === 1 ? _o2 : epIdx === 2 ? _o3 : epIdx === 3 ? _hN(fHoldHighVal, fHoldHighSign) : epIdx === 4 ? _hN(fHold2HighVal, fHold2HighSign) : null;
     var _ecr = epIdx === 0 ? [fOsConfVal, fOsConfSign] : epIdx === 1 ? [fOs2Conf, fOs2ConfSign] : epIdx === 2 ? [fOs3Conf, fOs3ConfSign] : null;
-    var epConf = (_ecr && _ecr[0] !== "" && !isNaN(Number(_ecr[0]))) ? (_ecr[1] === "-" ? -Number(_ecr[0]) : Number(_ecr[0])) : null;
-    var px = top ? _fCeTopRel : (ce && epConf != null) ? epConf : _av;   // 約定値（確定足エントリーは終値・直上VAPに届いたら直上VAP）
-    return { alpha: _av, o1: _o1, o2: _o2, o3: _o3, epIdx: epIdx, judge: judge, showOs2: showOs2, showOs3: showOs3, epHigh: epHigh, epConf: epConf, k0: k0, ce: ce, top: top, skipIdx: skipIdx, px: px };
+    var epConf = epIdx === 3 ? _hN(fHoldWidthVal, fHoldWidthSign) : epIdx === 4 ? _hN(fHold2WidthVal, fHold2WidthSign)
+      : (_ecr && _ecr[0] !== "" && !isNaN(Number(_ecr[0]))) ? (_ecr[1] === "-" ? -Number(_ecr[0]) : Number(_ecr[0])) : null;
+    var px = top ? _fCeTopRel : nx ? _nxPx : (ce && epConf != null) ? epConf : _av;   // 約定値（確定足エントリーは次の足の始値〔無ければ終値〕・直上VAPに届いたら直上VAP）
+    return { alpha: _av, o1: _o1, o2: _o2, o3: _o3, epIdx: epIdx, judge: judge, showOs2: showOs2, showOs3: showOs3, epHigh: epHigh, epConf: epConf, k0: k0, ce: ce, top: top, skipIdx: skipIdx, px: px, nx: nx, ceBar: ceBar };
   };
   var _fBForm = _kdBLike(fKakudo) && !!fCeOn && _fCeActive;
   var _fSplitForm = _kdSplit(fKakudo) && !!fCeOn && _fCeActive;   // 確度B・D（分割）の金額表示 2026-11-22
@@ -11157,6 +11247,7 @@ function EntryRecordForm(_ref_erf) {
   var _fVSig = {
     stopHold: _fStopHoldOn ? true : undefined,   // 損切り接触でも次足期待度○なら持ち続ける（保存後の表と同じ判定に揃える）
     ceOn: _fCeActive ? !!fCeOn : undefined, ceIdx: (_fCeActive && _fK0 >= 0) ? _fK0 : null, time: fTime || "",   // 5分足確定足エントリー（保存値と同じ）
+    legOpen: _fLegOpen || undefined,   // OS1〜OS5の始値（確定待ちは次の足の始値で約定）2026-11-30
     ep2VapAdj: _fEp2SaveAdj != null ? _fEp2SaveAdj : undefined, ep2RnAdj: _fEp2SaveRn != null ? _fEp2SaveRn : undefined,   // EP②の補正 2026-11-26
     entered: fEntered === true ? true : undefined, eqFill: (fEntered === true && fEqFill === false) ? false : undefined,   // 同値で約定したか 2026-11-26
     kakudo: fKakudo || undefined, bRatio: _kdSplit(fKakudo) ? fBRatio : undefined, dShares: _kdShares(fKakudo) ? fDShares : undefined,   // エントリー確度（保存値と同じ＝B・Dは損益を混ぜる）2026-11-20
@@ -11633,11 +11724,11 @@ function EntryRecordForm(_ref_erf) {
       if (_ef.o1 == null) _vm.push("OS1高値");
       if (fOsConfVal === "") _vm.push("OS1確定値");
       if (_ef.epIdx !== 0 && _ef.o1 != null && _ef.alpha != null) {
-        if (!fNxs[0]) _vm.push("OS1の次足期待度");
+        if (!fNxs[0] && !(_ef.nx && _ef.ceBar === 0)) _vm.push("OS1の次足期待度");   // 確定を待った足の次足期待度は不要（次の足の始値で入る）2026-11-30
         if (_ef.o2 == null) _vm.push("OS2高値");
         if (fOs2Conf === "") _vm.push("OS2確定値");
         if (_ef.epIdx !== 1 && _ef.o2 != null) {
-          if (!fNxs[1]) _vm.push("OS2の次足期待度");
+          if (!fNxs[1] && !(_ef.nx && _ef.ceBar === 1)) _vm.push("OS2の次足期待度");
           if (_ef.o3 == null) _vm.push("OS3高値");
           if (fOs3Conf === "") _vm.push("OS3確定値");
         }
@@ -11766,6 +11857,7 @@ function EntryRecordForm(_ref_erf) {
       time: fTime || "",
       ceOn: _fCeActive ? !!fCeOn : undefined,   // 確定待ち（旧5分足確定足 2026-10-17→10-19改称・手動のみ）: boolean＝導入後の記録
       ceIdx: (_fCeActive && _fK0 >= 0) ? _fK0 : null,   // チェック欄が指していた足（α値に届いた最初の足・0=OS1）
+      legOpen: _fLegOpen || null,   // OS1〜OS5の始値（株価）2026-11-30＝確定待ちは次の足の始値で約定
       kakudo: fKakudo || null, bRatio: _kdSplit(fKakudo) ? fBRatio : null, dShares: _kdShares(fKakudo) ? fDShares : null,
       ep2VapAdj: _fEp2SaveAdj, ep2RnAdj: _fEp2SaveRn,   // EP②の補正（分割）2026-11-26
       eqFill: (fEntered === true && fEqFill === false) ? false : null,   // 実エントリーでも同値では約定しなかった 2026-11-26
@@ -13222,7 +13314,7 @@ function EntryRecordForm(_ref_erf) {
         };
         var _eChip = (function() {
           var j = _ef.judge;
-          if (j === "ok") return React.createElement("span", { style: { fontSize: 11, fontWeight: 800, color: "#C0392B", background: "#FCEBEB", border: "1px solid #C0392B", borderRadius: 5, padding: "2px 8px" } }, "E：○（EP=OS" + (_ef.epIdx + 1) + (_ef.ce ? "・終値" : "") + "）");
+          if (j === "ok") return React.createElement("span", { style: { fontSize: 11, fontWeight: 800, color: "#C0392B", background: "#FCEBEB", border: "1px solid #C0392B", borderRadius: 5, padding: "2px 8px" } }, "E：○（EP=OS" + (_ef.epIdx + 1) + (_ef.ce ? (_ef.top ? "・直上VAP" : _ef.nx ? "・次の足の始値" : "・終値") : "") + "）");
           if (j === "x") return React.createElement("span", { style: { fontSize: 11, fontWeight: 800, color: "#B45309", background: "#FEF3C7", border: "1px solid #FCD34D", borderRadius: 5, padding: "2px 8px" } }, "E：×　∵次足期待度×");
           if (j === "miss") return React.createElement("span", { style: { fontSize: 11, fontWeight: 800, color: "#7C3AED", background: "#F5F3FF", border: "1px solid #7C3AED", borderRadius: 5, padding: "2px 8px" } }, "E：未達（3本以内にα値到達なし）");
           return React.createElement("span", { style: { fontSize: 11, fontWeight: 700, color: "#999", background: "#f5f4f0", borderRadius: 5, padding: "2px 8px" } }, "E：判定待ち");
@@ -13263,7 +13355,7 @@ function EntryRecordForm(_ref_erf) {
             if (_ef.ce && (_ef.top || _ef.epConf != null)) {
               var _ci = _elCeInfo(_fVSig, _fAlpha, _fCutLine);
               var _dv = _ci ? _ci.diff : null;
-              var _epPx = _ef.top ? _ef.px : _ef.epConf, _epLbl = _ef.top ? "直上VAP" : "終値";   // 直上VAPに届いたら直上VAPが約定値 2026-10-28
+              var _epPx = (_ef.top || _ef.nx) ? _ef.px : _ef.epConf, _epLbl = _ef.top ? "直上VAP" : _ef.nx ? ("OS" + (_ef.epIdx + 1) + "の始値") : "終値";   // 2026-11-30 次の足の始値   // 直上VAPに届いたら直上VAPが約定値 2026-10-28
               _ciNode = [
                 React.createElement("span", { key: "px", title: _epLbl + "で約定", style: { fontSize: 11, color: "#1D4ED8", fontWeight: 700, whiteSpace: "nowrap" } }, "→ " + (_kdBLike(fKakudo) ? "最終EP②" : fKakudo === "D" ? "最終EP①" : "最終EP") + " ",
                   React.createElement("span", { style: { fontSize: 13, fontWeight: 800, color: "#1E3A8A", fontVariantNumeric: "tabular-nums" } }, _pxTxt(_epPx)), "円"),   // 2026-11-20i EP①の「→ 最終EP」と同じ見た目
