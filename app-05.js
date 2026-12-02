@@ -5137,14 +5137,17 @@ function _epIsTriEntry(s, alpha) {
 }
 // ×宣言を無視した「見送らず取引していたら」の仮想signal（OS到達期待×を除去→judge=ok化。EP/H1/H2足は高値≥αで不変）。
 // EP損益/H損益ヘルパーを当てると、見送り記録の参考損益（取引していた場合の値）が得られる。表示・×見送り分析専用＝合計には一切算入しない（2026-06-16: ×は（）参考からも除外）。
-function _epAsTraded(s) {
+function _epAsTraded(s, alpha) {
   if (!_epIsV2(s)) return s;
   var v = Object.assign({}, s, { os1Exp: null, os2Exp: null });
   // 次足期待度(正本)も待ち足分を除去 2026-07-06e: ×宣言は記録時EPより前の足にあるので、そのnextExpNだけnull化（EP足以降=保有判断は温存）。EP不明(未到達等)はos1/os2に合わせ先頭2足。
   var legs = _epLegs(s), a0 = _epOwnAlpha(s), recEp = -1;
   if (a0 != null) { for (var k = 0; k < Math.min(3, legs.length); k++) { if (_epHit(s, legs[k].h, a0)) { recEp = k; break; } } }
   var upto = recEp >= 0 ? recEp : 2;
+  // 2026-12-02 この判定に使うα（試算・分割の②など記録のαと違うことがある）でのEP位置（次の足の始値で入ったときは確定を待った足）まで消す＝×が残って無限に呼び直すのを防ぐ（ユーザー報告）
+  if (alpha != null) { var _rT = _epResolve(s, alpha); if (_rT && _rT.epIdx >= 0) upto = Math.max(upto, _rT.nx ? _rT.ceBar : _rT.epIdx); }
   for (var x = 0; x < upto; x++) v["nextExp" + (x + 1)] = null;
+  if (alpha != null) { var _rV = _epResolve(v, alpha); if (_rV && _rV.judge === "x") { for (var x2 = 0; x2 < Math.min(4, upto); x2++) { if (_epNextExpAt(v, x2) === "×") v["nextExp" + (x2 + 1)] = "○"; } } }   // 旧フィールドからの読み替えで×が残るときだけ、待ち足の×を○扱いに
   return v;
 }
 // 損益サマリー表の「OS値列」用の各記録のOS値（2026-06-23）: OS1→OS3を左から見て「算入足の最高値」を返す。
@@ -5880,7 +5883,7 @@ function _epPnlCell(s, alpha, cutLine, pnlDisp) {
     return React.createElement("span", { style: { display: "inline-flex", alignItems: "center", whiteSpace: "nowrap", color: "#9CA3AF", opacity: 0.6 } },
       React.createElement("span", { key: "xm", style: { fontSize: 12, color: "#1E8449", fontWeight: 800, marginRight: 2 } }, "×"),
       React.createElement("span", { key: "op", style: { color: "#9CA3AF" } }, "（"),
-      _epPnlCell(_epAsTraded(s), alpha, cutLine, null),
+      (function() { var _t = _epAsTraded(s, alpha), _rt = _epResolve(_t, alpha); return (_rt && _rt.judge === "x") ? React.createElement("span", { key: "nt" }, "—") : _epPnlCell(_t, alpha, cutLine, null); })(),   // 2026-12-02 取引していたらの記録がまだ×なら呼び直さない（無限に呼び直して画面が落ちた）
       React.createElement("span", { key: "cp", style: { color: "#9CA3AF" } }, "）"));
   }
   if (j === "miss" || res === "miss") {
@@ -6877,7 +6880,7 @@ function _elHoldStopDoneNode(amount, key, hs, alpha) {
 // 統合Hセル: 「H高値 → H確定値 / α値比H値幅 / 勝敗・結果損益」を1つのインライン要素で返す。
 // isH2=true なら hold2* を使う（高値/確定値/α値比/損益はH2、EP損益・結果はエントリー共通）。
 function _elHoldFlow(s, alpha, cutLine, isH2, noWrap) {
-  if (_epIsXSkip(s, alpha)) s = _epAsTraded(s);  // ×見送り→取引していた場合の値を参考表示（Q—にしない）
+  if (_epIsXSkip(s, alpha)) s = _epAsTraded(s, alpha);  // ×見送り→取引していた場合の値を参考表示（Q—にしない）
   var hs = _epHoldView(s, alpha, isH2);
   var _h2missFlow = isH2 && _elH2Miss(s, alpha);  // 想定もH1もE基準未達 → 損益をQ ー円に固定（高値/確定値/α値比は通常表示）。
   // 損切り済み（H2: 想定orH1で損切り／H1: EP損益の時点で損切り）は明細を出さず「ー（ランク 損切額）※損切り済」のみ。
@@ -6950,7 +6953,7 @@ function _elHoldFlow(s, alpha, cutLine, isH2, noWrap) {
 }
 // H2期待度セル【2026-06-16】: ○→記号＋統合表示（本算入）、△/損切り済→「△（統合表示）」（）でくくる（文字は薄くしない）、×・H1撤退/未設定→（）＋薄く（除外）、未選択→空欄
 function _elHold2Cell(s, alpha, cutLine) {
-  if (_epIsXSkip(s, alpha)) s = _epAsTraded(s);  // ×見送り→取引していた場合の値を参考表示（Q—にしない）
+  if (_epIsXSkip(s, alpha)) s = _epAsTraded(s, alpha);  // ×見送り→取引していた場合の値を参考表示（Q—にしない）
   if (_elH2Miss(s, alpha)) {
     // 想定もH1もE基準未達 → H2期待度は「ー」表示・損益はQ ー円（_elHoldFlowが_elH2Miss時に固定）。高値/確定値/α値比はH1と同形式。
     return React.createElement("span", { style: { display: "inline-flex", alignItems: "center", flexWrap: "nowrap", fontSize: 11, whiteSpace: "nowrap" } },
@@ -7742,7 +7745,7 @@ function _elHoldTd2(s, alpha, cutLine, tdStyle, capNote) {
     return [ React.createElement("td", { key: "hc", colSpan: 2, style: tdStyle },
       React.createElement("span", { style: { display: "inline-flex", alignItems: "center", gap: 3, whiteSpace: "nowrap", opacity: 0.7 } },
         React.createElement("span", { style: { fontSize: 12, color: "#1E8449", fontWeight: 800 } }, "×"),
-        _elHoldStackInner(_epAsTraded(s), alpha, cutLine)), capNote || null) ];
+        _elHoldStackInner(_epAsTraded(s, alpha), alpha, cutLine)), capNote || null) ];
   }
   return [ React.createElement("td", { key: "hc", colSpan: 2, style: tdStyle }, _elHoldStackInner(s, alpha, cutLine), capNote || null) ];
 }
@@ -7934,7 +7937,7 @@ function _elDetailFlowStack(s, alpha, cutLine) {
   var _hPart;
   if (_tdMiss) _hPart = React.createElement("div", { style: { color: "#ccc", padding: "1px 0" } }, "ー");
   else if (_epIsXSkip(s, alpha)) _hPart = React.createElement("div", { style: { display: "inline-flex", alignItems: "center", gap: 3, whiteSpace: "nowrap", opacity: 0.7, justifyContent: "flex-start" } },
-    React.createElement("span", { style: { fontSize: 12, color: "#1E8449", fontWeight: 800 } }, "×"), _elHoldStackInner(_epAsTraded(s), alpha, cutLine));
+    React.createElement("span", { style: { fontSize: 12, color: "#1E8449", fontWeight: 800 } }, "×"), _elHoldStackInner(_epAsTraded(s, alpha), alpha, cutLine));
   else _hPart = _elHoldStackInner(s, alpha, cutLine);
   // 2026-07-09: OS足取り(_epOsChainCell)を詳細損益セルの最上段に統合（旧・独立OS列を廃止＝案A）。EP行の上に点線区切りで重ねる。
   // 2026-07-09f: ブロック全体を左寄せ（中央寄せの左右余白を除去）＝幅stretch時の無駄な余白を減らす。フォントは通常サイズ(セル継承=11)に戻す（列に余白があるため縮小不要）。
