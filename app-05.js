@@ -6383,7 +6383,7 @@ function _elKikiLogo(sz, title, key) {
 function _elKikiOf(s) { var k = s && s.kiki; return Array.isArray(k) ? k.filter(function(x) { return x === "kd" || x === "miss"; }) : []; }
 // 2026-11-29e 見逃しは日付でなく記録ごとの選択に（ユーザー決定・全記録）：signal.missed===true＝見逃し（気づかなかった）／それ以外の実エントリーなし＝見送り（入りたかったが自信がなくやめた）。どちらも仮想で合計に入る。スルー＝失敗しそうと判断してやめた（合計に入らない）。
 var _EL_MISS_ANA_SINCE = "2026-12-01";   // 見逃しの分析（月間・週間の件数・コスト・理由なし、危機一髪の見逃しの件数・候補、これから作る見逃しの分析）は12/1以降の記録だけ 2026-11-29
-function _elMissWord(s, date) { return (s && s.passThrough === true) ? "スルー" : ((s && s.missed === true) ? "見逃し" : "見送り"); }
+function _elMissWord(s, date) { return (s && s.passThrough === true) ? "スルー" : _elSelOutSkip(s) ? "Eできず" : ((s && s.missed === true) ? "見逃し" : "見送り"); }   // 2026-12-02c 選定外の実エントリーなし＝「選定外のためEできず」
 function _elKikiTip(s, kind, date) {
   var v = _elBigAvoidVals(s); if (!v) return "🛡 危機一髪";
   if (kind === "kd") return "🛡 危機一髪（確度）：確度A（基準ラインで即指値・1000株）なら " + (v.kdAlt == null ? "—" : _elPnlFmt(Math.round(v.kdAlt))) + "／実際 " + _elPnlFmt(Math.round(v.act));
@@ -11232,10 +11232,10 @@ function EntryRecordForm(_ref_erf) {
   var _uMissed = useState(initSig.missed === true), fMissed = _uMissed[0], setFMissed = _uMissed[1];   // 見逃し（気づかなかった）2026-11-29e
   var _uEntPk = useState(!!isEdit), fEntPicked = _uEntPk[0], setFEntPicked = _uEntPk[1];   // 新規は実エントリーの選択が必須 2026-11-29e
   var _fMw = (fMissed && !_fSelOutCand) ? "見逃し" : "見送り";
-  var _skipMemoReq = !isEdit && (!_indDataOnlyCand || _fSelOutCand) && _fEpIdxLive >= 0 && !_fXSkipLive;   // 2026-12-02b 選定外の見送りも理由は必須（ユーザー決定）
+  var _skipMemoReq = !isEdit && !_indDataOnlyCand && !_fSelOutCand && _fEpIdxLive >= 0 && !_fXSkipLive;   // 2026-12-02c 選定外は「選定外のためEできず」＝理由は要らない（ユーザー決定）
   // 必須でないとき、なぜ任意なのかを画面に出すためのラベル（編集時は理由を出さない＝既存記録では常に任意なので説明不要）。
   // 未達(_fEpIdxLive<0)と×宣言は排他（未達ならjudgeは"miss"）なので、この順に並べても競合しない。
-  var _skipOptReason = (_skipMemoReq || isEdit) ? null : ((_indDataOnlyCand && !_fSelOutCand) ? "選定外" : (_fEpIdxLive < 0 ? "未達" : (_fXSkipLive ? "×宣言" : null)));
+  var _skipOptReason = (_skipMemoReq || isEdit) ? null : ((_indDataOnlyCand || _fSelOutCand) ? "選定外" : (_fEpIdxLive < 0 ? "未達" : (_fXSkipLive ? "×宣言" : null)));
 
   // v2(EP起算)はE判定ベース: miss=E未達or×見送り。損切り判定はEP足高値基準。
   var _fMiss = (isV2Form && _epFormState) ? (_epFormState.judge === "miss" || _epFormState.judge === "x")
@@ -13831,7 +13831,7 @@ function EntryRecordForm(_ref_erf) {
         _fSelOutCand ? React.createElement("span", { title: "その日の選定銘柄ではない銘柄の記録（自動・合計に算入しない）。見送り・スルーは選定銘柄の集計に入れない", style: { fontSize: 10, fontWeight: 800, color: "#C2410C", background: "#FFEDD5", border: "1px solid #FDBA74", borderRadius: 4, padding: "0 6px", textTransform: "none", letterSpacing: 0 } }, "選定外") : null),   // 2026-12-02b
       React.createElement("div", { style: { display: "flex", gap: 8, marginBottom: 8, flexWrap: "wrap" } },
         // 4択（2026-07-06→2026-07-14c 要審議追加）: あり/見送り/スルー/要審議。スルー=entered:false＋passThrough:true＝常に不算入（灰色・分析からも除外）。要審議=entered:false＋review:true＝無エントリー・2026-07-18gで合計にも算入（見送りと同じ）・分析母数にも算入（ピンク）。
-        [["あり", "y"], ["見逃し", "m"], ["見送り", "n"], ["スルー", "t"]].map(function(kv) {   // 2026-11-29f 要審議は下のチェック欄へ   // 2026-11-29e 5択（見送り＝自信がなくやめた／見逃し＝気づかなかった）
+        (_fSelOutCand ? [["あり", "y"], ["選定外のためEできず", "n"], ["スルー", "t"]] : [["あり", "y"], ["見逃し", "m"], ["見送り", "n"], ["スルー", "t"]]).map(function(kv) {   // 2026-12-02c 選定外の銘柄は3択（見逃し・見送りは無い）   // 2026-11-29f 要審議は下のチェック欄へ   // 2026-11-29e 5択（見送り＝自信がなくやめた／見逃し＝気づかなかった）
           var label = kv[0], mode = kv[1];
           var _dis = mode === "m" && _fSelOutCand;   // 選定外の銘柄では見逃しは選べない 2026-12-02b
           var on = !_dis && fEntPicked && (mode === "y" ? (fEntered && !fThru) : (mode === "n" ? (_fSkipOn && (!fMissed || _fSelOutCand)) : (mode === "m" ? (_fSkipOn && fMissed) : fThru === true)));
@@ -13857,7 +13857,7 @@ function EntryRecordForm(_ref_erf) {
               else { setFEntered(false); setFThru(true); setFItemId(null); }
               mode = _m00;
             },
-            title: _dis ? "選定外の銘柄では見逃しは選べません（見ていない銘柄なので）" : mode === "t" ? "エントリーの可能性を認識したうえで、失敗する可能性が高いと考えてやめた記録＝合計・データ分析に算入しない（一覧では灰色表示）" : mode === "n" ? "エントリーしたかったが、自信がなくてやめた記録＝仮想損益で合計・データ分析に算入" : mode === "m" ? "そもそも気づかなかった記録＝仮想損益で合計・データ分析に算入" : (mode === "r" ? "判断を保留する記録＝見送りと同じく合計損益・データ分析に算入する（一覧ではピンク表示で区別）" : null),
+            title: (_fSelOutCand && mode === "n") ? "エントリーしたかったが、選定外の銘柄のためできなかった記録（理由は要らない）" : mode === "t" ? "エントリーの可能性を認識したうえで、失敗する可能性が高いと考えてやめた記録＝合計・データ分析に算入しない（一覧では灰色表示）" : mode === "n" ? "エントリーしたかったが、自信がなくてやめた記録＝仮想損益で合計・データ分析に算入" : mode === "m" ? "そもそも気づかなかった記録＝仮想損益で合計・データ分析に算入" : (mode === "r" ? "判断を保留する記録＝見送りと同じく合計損益・データ分析に算入する（一覧ではピンク表示で区別）" : null),
             style: {
               padding: "8px 14px", fontSize: 13, fontWeight: 600,
               border: on ? (reviewSel ? "1.5px solid #BE185D" : (thruSel ? "1.5px solid #475569" : "1.5px solid #1a1a1a")) : "1px solid #ddd",
@@ -13875,7 +13875,7 @@ function EntryRecordForm(_ref_erf) {
         !fEntered ? _fKikiChip("miss") : null),   // 🛡 危機一髪（スルー／見逃し）実エントリーの選択肢の真下 2026-11-29c
       // 見送りの理由（2026-08-12）: 見送り＝あり/スルー/要審議のどれでもない既定状態のときだけ出す。
       // 必須は_skipMemoReq（新規かつ選定外でない）のときだけ＝編集と、日替わり銘柄の選定外は任意。
-      _fSkipOn ? React.createElement(React.Fragment, null,
+      (_fSkipOn && !_fSelOutCand) ? React.createElement(React.Fragment, null,   // 選定外のためEできず は理由欄を出さない 2026-12-02c
         // 2026-11-29c 説明の文（見送り＝合計・分析に算入…）は撤去（ユーザー指示）
         React.createElement("div", { style: SH_ }, _fMw + "の理由",
           _skipMemoReq ? React.createElement("span", { style: { color: "#DC2626", fontWeight: 800, marginLeft: 5, fontSize: 10 } }, "必須")
