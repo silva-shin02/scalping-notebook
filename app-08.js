@@ -1744,11 +1744,12 @@ function _SnDialog(_p) {
 }
 
 // React エラーバウンダリ（2026-06-29）: どこか1コンポーネントが描画中にthrowしてもアプリ全体を白画面にせず、エラー表示＋再読み込みに切り替える。過去に構文ミスで本番が白画面になった事故の安全網。ES5プロトタイプ方式（このコードはJSXもclass構文も使わないため）。labelを渡すと場所名を表示（個別ビュー用）。
+try { Error.stackTraceLimit = 60; } catch (e) {}   // 2026-12-02 エラーの経路を長く残す（原因調べ）
 function _SNErrorBoundary(props) { React.Component.call(this, props); this.state = { err: null }; }
 _SNErrorBoundary.prototype = Object.create(React.Component.prototype);
 _SNErrorBoundary.prototype.constructor = _SNErrorBoundary;
 _SNErrorBoundary.getDerivedStateFromError = function(err) { return { err: err }; };
-_SNErrorBoundary.prototype.componentDidCatch = function(err, info) { try { console.error("[SN] 画面クラッシュ:", err, info && info.componentStack); } catch (e) {} };
+_SNErrorBoundary.prototype.componentDidCatch = function(err, info) { try { console.error("[SN] 画面クラッシュ:", err, info && info.componentStack); this.setState({ cstack: info && info.componentStack ? String(info.componentStack) : null }); } catch (e) {} };
 _SNErrorBoundary.prototype.render = function() {
   if (this.state && this.state.err) {
     var _m = (this.state.err && (this.state.err.message || String(this.state.err))) || "不明なエラー";
@@ -1756,6 +1757,9 @@ _SNErrorBoundary.prototype.render = function() {
       React.createElement("div", { style: { fontSize: 16, fontWeight: 800, marginBottom: 8, color: "#7C2D12" } }, "⚠ 画面の描画でエラーが発生しました" + (this.props.label ? "（" + this.props.label + "）" : "")),
       React.createElement("div", { style: { fontSize: 12, color: "#9A3412", marginBottom: 6 } }, "データは保存されています（描画だけが失敗しました）。再読み込みで復帰することがあります。"),
       React.createElement("pre", { style: { fontSize: 11, color: "#92400E", whiteSpace: "pre-wrap", wordBreak: "break-all", background: "#FFFBEB", border: "1px solid #FDE68A", borderRadius: 6, padding: "8px 10px", margin: "8px 0" } }, _m),
+      // 2026-12-02 原因を探すため、エラーの経路（関数の呼び出し・画面の部品）も出す（ユーザーが写真で送れるように）
+      React.createElement("pre", { style: { fontSize: 10, color: "#57534E", whiteSpace: "pre-wrap", wordBreak: "break-all", background: "#FAFAF9", border: "1px solid #E7E5E4", borderRadius: 6, padding: "8px 10px", margin: "8px 0", maxHeight: 360, overflow: "auto" } },
+        (function(st) { var L = String((st.err && st.err.stack) || "").split("\n").slice(0, 40).join("\n"); var C = String(st.cstack || "").split("\n").filter(Boolean).slice(0, 12).join("\n"); return "【関数】\n" + L + (C ? "\n【画面の部品】" + C : ""); })(this.state)),
       React.createElement("button", { onClick: function() { try { location.reload(); } catch (e) {} }, style: { padding: "8px 16px", fontSize: 13, fontWeight: 700, color: "#fff", background: "#9A3412", border: "none", borderRadius: 8, cursor: "pointer" } }, "🔄 再読み込み"));
   }
   return this.props.children;
