@@ -10519,11 +10519,11 @@ function EntryLogViewBody(_ref_elv2, legacy, setLegacy) {
           var isEnt = _elIsEntered(s, item);
           // 4状態の内訳は除外(被り)に関係なく数える＝「その期間に何回どう判断したか」の記録なので
           if (_elIsReview(s)) review++;   // 2026-11-29f 要審議は4択と別の印＝別に数える（下の内訳とは重なる）
-          if (_elIsThru(s)) thru++;
+          if (!isEnt && _elSelOutSkip(s)) { }   // 選定外の見送り・スルーは選定銘柄の内訳に入れない 2026-12-02b
+          else if (_elIsThru(s)) thru++;
           else if (isEnt) entered++;
           // 2026-08-18 「理由なし」は _snSkipHasReason（app-05）で判定＝選択肢(skipReasons)だけの記録を理由なしに数えない。
           else if (String(r.date || "") < _EL_MISS_ANA_SINCE) { }   // 2026-11-29 見逃し（旧 見送り）は12/1以降の記録だけ数える
-          else if (_elSelOutSkip(s)) { }   // 選定外は見送り・見逃しに数えない 2026-12-02
           else if (s.missed === true) { if (_epReachedAt(s, _aa.alpha)) { mis++; if (!_snSkipHasReason(s)) misNoMemo++; } else misMiss++; }
           else if (_epReachedAt(s, _aa.alpha)) { skip++; if (!_snSkipHasReason(s)) skipNoMemo++; }
           // 2026-08-12 見送りを「未達を除く見送り(skip)」と「未達(skipMiss)」に分ける。フォームの既定が見送りなので、
