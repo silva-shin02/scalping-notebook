@@ -2047,6 +2047,18 @@ function migrateData(d) {
   }
   // 選定銘柄方式の日の記録の合計算入を選定に揃える（毎回・冪等・2026-11-19 app-04 _dsSyncAllTrio）＝同期で届いた分も揃う。
   try { if (typeof _dsSyncAllTrio === "function") d = _dsSyncAllTrio(d); } catch(e) { console.warn("[migrateData] trio-sync error:", e); }
+  // 【一回性 _migSelOutMiss1202・2026-12-02b ユーザー決定】選定外の銘柄（11/1以降・その日の選定＋スポットに無い）では見逃しは無い＝見逃しの記録を見送りに（元値 _missedOrig）。app-05/04 未ロード時は次回へ。
+  if (!d._migSelOutMiss1202 && typeof _elSelOutRec === "function") {
+    try {
+      var _soCh = Object.assign({}, d.charts || {}), _soN = 0;
+      Object.keys(_soCh).forEach(function(ck) { var c = _soCh[ck], i = ck.lastIndexOf("_"); if (!c || !Array.isArray(c.signals) || i < 0) return;
+        var st = ck.slice(0, i), dt = ck.slice(i + 1); if (!_elSelOutRec(d, { stock: st, date: dt })) return; var hit = false;
+        var ns = c.signals.map(function(sg) { if (!sg || sg.missed !== true || sg.entered === true) return sg; hit = true; _soN++; return Object.assign({}, sg, { missed: null, _missedOrig: true }); });
+        if (hit) _soCh[ck] = Object.assign({}, c, { signals: ns }); });
+      if (_soN) { d.charts = _soCh; console.log("[migrateData] 選定外の見逃しを見送りに: " + _soN + "件"); }
+      d._migSelOutMiss1202 = true;
+    } catch(e) { console.warn("[migrateData] selout-miss error:", e); }
+  }
   // 【一回性 _migReviewSkip1129・2026-11-29f ユーザー決定】要審議は4択と別のチェック欄に。要審議だけ（見送りもスルーも無い・実エントリーなし）の記録は「見送り＋要審議」に（合計の扱いは変わらない）。
   if (!d._migReviewSkip1129) {
     try {
