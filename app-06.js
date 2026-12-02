@@ -1102,7 +1102,7 @@ function _ElLineSnapBoard(_p) {
 // ×見送りの行（取引していたらのEP/H1損益）。セクションと月の成績表(_mwReport)で共用 2026-10-19。
 function _elXSkipRowsV2(recs, aiOf) {
   return (recs || []).filter(function(r) { return _epIsXSkip(r.signal, aiOf(r).alpha); }).map(function(r) {
-    var s = r.signal, ai = aiOf(r), tr = _epAsTraded(s);
+    var s = r.signal, ai = aiOf(r), tr = _epAsTraded(s, ai.alpha);
     return { r: r, s: s, ep: _elDynPlanned(tr, ai.alpha, ai.cutLine), h1: _elDynHold(tr, ai.alpha, ai.cutLine) };
   });
 }
@@ -6516,7 +6516,7 @@ function _elStopTabSectionV2(recs, aiOf, data, hideSig, recCtx) {
   var xRecs = rs.filter(function(r) { return _epIsXSkip(r.signal, aiOf(r).alpha); });
   var xMissCnt = 0, xMissSum = 0, xAvoidCnt = 0, xAvoidSum = 0;
   xRecs.forEach(function(r) {
-    var s = r.signal, ai = aiOf(r), tr = _epAsTraded(s), ep = _elDynPlanned(tr, ai.alpha, ai.cutLine);
+    var s = r.signal, ai = aiOf(r), tr = _epAsTraded(s, ai.alpha), ep = _elDynPlanned(tr, ai.alpha, ai.cutLine);
     if (ep == null) return;
     if (ep > 0) { xMissCnt++; xMissSum += ep; } else if (ep < 0) { xAvoidCnt++; xAvoidSum += ep; }
   });
