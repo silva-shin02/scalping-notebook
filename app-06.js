@@ -2833,7 +2833,128 @@ function _ElNextHiSection(props) {
   return React.createElement("div", null, head, kpi,
     React.createElement("div", { style: { display: "flex", gap: 14, flexWrap: "wrap" } }, reachTbl, distTbl), recBox);
 }
-var _CE_SUBTABS = [["five", "⏳ 5分確定待ち"], ["good", "✅ 待つべき場面"], ["bad", "⛔ 待たない場面"], ["detail", "📊 条件ごとの内訳"], ["bsplit", "⚖ 分割の割合"], ["nexthi", "📈 EP①の次の足"], ["topvap", "🎯 直上VAP（確定待ち・次の足・待つか）"]];   // 2026-11-22 🎯・⏭・⏸ は1つにまとめて中で切替（_ElTopVapTabs）
+// 💹 EP②は＋何円か 2026-12-05（ユーザー要望「確度Dで EP②を『EP①の〇円以上でエントリー』にした場合、何円上がよいか」）：⏳ のサブタブ "offsim"。
+//   対象＝確度B・D・F（分割）の記録。①はそのまま（_elSplitDef の sA/aA）、②だけを「①の約定値＋X円の指値（①が入った足から・終値で入ったら次の足から・①を持っている間だけ）」に置き換えて
+//   記録の割合で混ぜた想定損益を出す（D の②と同じ計算）。今の②の方式（直上VAP②・確定待ちor直上VAP など）は問わない。金額は表と同じ（1000株換算・E/Fは株数のまま）。
+var _OFFSIM_XS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
+function _elOffSimRow(s, alpha, cutLine) {
+  if (!s || alpha == null || !_kdSplit(_kakudoOf(s)) || !_epIsV2(s)) return null;
+  var A = Number(alpha); if (isNaN(A)) return null;
+  var D = _elSplitDef(_kakudoOf(s) === "D" ? Object.assign({}, s, { ce2TopPx: null, ce2Off: 10 }) : s, A); if (!D) return null;   // D は②が未設定でも①は同じ（②の方式を問わない）
+  var cut = cutLine != null ? cutLine : 15, w = D.w;
+  var r1 = _epResolve(D.sA, D.aA);
+  if (!r1 || r1.epIdx < 0) return { skip: "noep" };
+  if (r1.judge !== "ok") return { skip: "x" };
+  var p1p = _elHoldFinalParts0(D.sA, D.aA, cut), p1 = p1p ? p1p.main : null;
+  if (p1 == null) return { skip: "noamt" };
+  var a1 = Math.round(w * p1), px = Number(r1.px), from = (r1.ce && !r1.top && !r1.nx) ? r1.epIdx + 1 : r1.epIdx;
+  var curP = _elHoldFinalParts(s, A, cut), cur = (curP && curP.main != null) ? curP.main : null;
+  var sims = _OFFSIM_XS.map(function(X) {
+    var a2 = Math.round((px + X) * 100) / 100, sC = Object.assign({}, s, { ceOn: undefined, ce2TopPx: null, ce2Off: X, _epFrom: from, _epHold0: r1.epIdx, _splitPart: 2 });
+    var r2 = _epResolve(sC, a2), in2 = !!(r2 && r2.judge === "ok" && r2.epIdx >= 0), p2 = 0;
+    if (in2) { var p2p = _elHoldFinalParts0(sC, a2, cut); p2 = (p2p && p2p.main != null) ? p2p.main : 0; }
+    var t = Math.round(w * p1 + (1 - w) * p2);
+    return { x: X, in2: in2, t: t, b: t - a1 };
+  });
+  return { k0: r1.epIdx, px: px, w: w, a1: a1, cur: cur, curB: cur == null ? null : cur - a1, sims: sims };
+}
+function _ElOffSimSection(props) {
+  var recs = props.recs || [], aiOf = props.aiOf, data = props.data || {};
+  var _uF = useState("all"), fil = _uF[0], setFil = _uF[1];
+  var _uO = useState(false), open = _uO[0], setOpen = _uO[1];
+  var all = [];
+  recs.forEach(function(r) {
+    var a = aiOf(r) || {}, x = _elOffSimRow(r.signal, a.alpha, a.cutLine);
+    if (x) all.push({ r: r, x: x, kd: _kakudoOf(r.signal) });
+  });
+  var kdN = { B: 0, D: 0, F: 0 };
+  all.forEach(function(o) { if (!o.x.skip) kdN[o.kd] = (kdN[o.kd] || 0) + 1; });
+  var rows = all.filter(function(o) { return fil === "all" || o.kd === fil; });
+  var ok = rows.filter(function(o) { return !o.x.skip; }), n = ok.length;
+  var skipN = 0; rows.forEach(function(o) { if (o.x.skip) skipN++; });
+  var off = _ce2OffDef(data);
+  var agg = _OFFSIM_XS.map(function(X, i) {
+    var hit = 0, t = 0, b = 0;
+    ok.forEach(function(o) { var v = o.x.sims[i]; if (v.in2) hit++; t += v.t; b += v.b; });
+    return { x: X, hit: hit, t: t, b: b };
+  });
+  var cur = { t: 0, b: 0, ok: true };
+  ok.forEach(function(o) { if (o.x.cur == null) cur.ok = false; else { cur.t += o.x.cur; cur.b += o.x.curB; } });
+  var bestT = null, bestB = null;
+  agg.forEach(function(g) { if (bestT == null || g.t > bestT.t) bestT = g; if (bestB == null || g.b > bestB.b) bestB = g; });
+  var _pill = function(on, label, onClick, key) {
+    return React.createElement("button", { key: key, type: "button", onClick: onClick, style: { padding: "3px 10px", fontSize: 11, fontWeight: 700, borderRadius: 14, cursor: "pointer", border: "1px solid " + (on ? "#0E7490" : "#D6D3D1"), background: on ? "#ECFEFF" : "#fff", color: on ? "#0E7490" : "#57534E" } }, label);
+  };
+  var _amt = function(v, bold) { return React.createElement("span", { style: { fontWeight: bold ? 900 : 700, color: _elPnlColor(v), fontVariantNumeric: "tabular-nums" } }, _elPnlFmt(v == null ? null : Math.round(v))); };
+  var _pct = function(c) { return n ? Math.round(c / n * 1000) / 10 + "%" : "—"; };
+  var _card = function(title, main, sub, key) {
+    return React.createElement("div", { key: key, style: { flex: "1 1 150px", minWidth: 0, background: "#FAFAF9", border: "1px solid #E7E5E4", borderRadius: 10, padding: "8px 10px" } },
+      React.createElement("div", { style: { fontSize: 10, fontWeight: 700, color: "#78716C" } }, title),
+      React.createElement("div", { style: { marginTop: 3, fontSize: 15, fontWeight: 800, color: "#1C1917", fontVariantNumeric: "tabular-nums" } }, main),
+      sub ? React.createElement("div", { style: { marginTop: 3, fontSize: 10, color: "#78716C", lineHeight: 1.5 } }, sub) : null);
+  };
+  var head = React.createElement("div", { key: "h", style: { marginBottom: 8 } },
+    React.createElement("div", { style: { display: "flex", gap: 5, alignItems: "center", flexWrap: "wrap", marginBottom: 6 } },
+      React.createElement("span", { style: { fontSize: 11, fontWeight: 800, color: "#57534E", marginRight: 2 } }, "確度"),
+      _pill(fil === "all", "B・D・F すべて", function() { setFil("all"); }, "f_all"),
+      ["B", "D", "F"].map(function(k) { return _pill(fil === k, k + "（" + (kdN[k] || 0) + "件）", function() { setFil(k); }, "f_" + k); })),
+    React.createElement("div", { style: { fontSize: 12.5, fontWeight: 800, color: "#1A1714" } }, "💹 EP②は＋何円か ― EP②を「EP①の約定値＋〇円」にしたら"),
+    React.createElement("div", { style: { fontSize: 10, color: "#78716C", marginTop: 3, lineHeight: 1.6 } },
+      "対象＝確度B・D・F（分割）の記録で、EP①が入った記録。EP①はそのままで、EP②だけを「EP①の約定値＋〇円」の指値（EP①が入った足から・終値で入ったときは次の足から・EP①を持っている間だけ）にしたと仮定し、記録の割合で混ぜた想定損益を出しました（今のEP②の方式は問いません）。★＝いちばん良い〇円。届かなければEP②は0円。金額は表と同じ（1000株換算・Fは株数のまま）。対象＝合計損益に入る記録（期間は上の選択どおり）。"));
+  if (!n) return React.createElement("div", null, head, React.createElement("div", { style: { color: "#bbb", textAlign: "center", padding: "16px 0", fontSize: 12 } }, "対象の記録がありません"));
+  var kpi = React.createElement("div", { key: "k", style: { display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 8 } },
+    _card("対象", n + "件", "除外：EP①が入らず・額なし " + skipN + "件", "k1"),
+    _card("合計がいちばん良い", "+" + bestT.x + "円", React.createElement("span", null, "合計 ", _amt(bestT.t), "・届いた " + bestT.hit + "件（" + _pct(bestT.hit) + "）"), "k2"),
+    _card("EP②の分がいちばん良い", "+" + bestB.x + "円", React.createElement("span", null, "EP②の分 ", _amt(bestB.b)), "k3"),
+    _card("今の方式（記録どおり）", cur.ok ? React.createElement("span", null, _amt(cur.t)) : "—", cur.ok ? React.createElement("span", null, "EP②の分 ", _amt(cur.b), "・いちばん良い〇円との差 ", _amt(bestT.t - cur.t)) : null, "k4"));
+  var th = { padding: "4px 6px", fontSize: 10.5, fontWeight: 800, color: "#57534E", borderBottom: "1px solid #E7E5E4", textAlign: "right", whiteSpace: "nowrap" };
+  var td = { padding: "3px 6px", fontSize: 11.5, textAlign: "right", borderBottom: "1px solid #F5F5F4", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" };
+  var _star = function(on) { return on ? React.createElement("span", { style: { color: "#D97706", marginLeft: 3 } }, "★") : null; };
+  var tbl = React.createElement("div", { key: "t", style: { overflowX: "auto" } }, React.createElement("table", { style: { borderCollapse: "collapse", minWidth: 460, width: "100%" } },
+    React.createElement("thead", null, React.createElement("tr", null, ["EP②", "届いた件数", "届いた率", "合計", "1件あたり", "EP②の分", "今の方式との差"].map(function(h, i) { return React.createElement("th", { key: i, style: Object.assign({}, th, i === 0 ? { textAlign: "left" } : null) }, h); }))),
+    React.createElement("tbody", null,
+      cur.ok ? React.createElement("tr", { key: "cur", style: { background: "#F5F5F4" } },
+        React.createElement("td", { style: Object.assign({}, td, { textAlign: "left", fontWeight: 800 }) }, "今の方式"),
+        React.createElement("td", { style: td }, "—"), React.createElement("td", { style: td }, "—"),
+        React.createElement("td", { style: td }, _amt(cur.t, true)), React.createElement("td", { style: td }, _amt(cur.t / n)),
+        React.createElement("td", { style: td }, _amt(cur.b)), React.createElement("td", { style: td }, "—")) : null,
+      agg.map(function(g) {
+        var isT = g === bestT, isB = g === bestB, isDef = g.x === off;
+        return React.createElement("tr", { key: g.x, style: isT ? { background: "#FEF3C7" } : isDef ? { background: "#F3E8FF" } : null },
+          React.createElement("td", { style: Object.assign({}, td, { textAlign: "left", fontWeight: 800 }) }, "EP①＋" + g.x + "円", isDef ? React.createElement("span", { style: { marginLeft: 4, fontSize: 9.5, color: "#7E22CE" } }, "D初期値") : null),
+          React.createElement("td", { style: td }, g.hit + "件"),
+          React.createElement("td", { style: td }, _pct(g.hit)),
+          React.createElement("td", { style: td }, _amt(g.t, true), _star(isT)),
+          React.createElement("td", { style: td }, _amt(g.t / n)),
+          React.createElement("td", { style: td }, _amt(g.b), _star(isB)),
+          React.createElement("td", { style: td }, cur.ok ? _amt(g.t - cur.t) : "—"));
+      }))));
+  // 記録ごと（たたみ）：記録ごとにいちばん良かった〇円
+  var list = ok.slice().sort(function(a, b) { return String(b.r.date).localeCompare(String(a.r.date)) || String(b.r.signal.time || "").localeCompare(String(a.r.signal.time || "")); });
+  var _bestOf = function(x) { var bb = null; x.sims.forEach(function(v) { if (bb == null || v.t > bb.t) bb = v; }); return bb; };
+  var bestHist = {}; ok.forEach(function(o) { var bb = _bestOf(o.x); var all0 = o.x.sims.every(function(v) { return v.t === bb.t; }); if (!all0) bestHist[bb.x] = (bestHist[bb.x] || 0) + 1; });
+  var recBox = React.createElement("div", { key: "r", style: { marginTop: 10 } },
+    React.createElement("button", { type: "button", onClick: function() { setOpen(!open); }, style: { padding: "4px 10px", fontSize: 11, fontWeight: 700, borderRadius: 8, cursor: "pointer", border: "1px solid #D6D3D1", background: "#fff", color: "#57534E" } }, (open ? "▼" : "▶") + " 記録ごと（" + n + "件）"),
+    open ? React.createElement("div", { style: { overflowX: "auto", marginTop: 6 } }, React.createElement("table", { style: { borderCollapse: "collapse", minWidth: 520 } },
+      React.createElement("thead", null, React.createElement("tr", null, ["日付", "時刻", "銘柄", "確度", "今の方式", "＋5円", "＋10円", "＋15円", "＋20円", "いちばん良い〇円"].map(function(h, i) { return React.createElement("th", { key: i, style: Object.assign({}, th, i < 3 ? { textAlign: "left" } : null) }, h); }))),
+      React.createElement("tbody", null, list.map(function(o, i) {
+        var x = o.x, c = _KAKUDO_COL[o.kd] || {}, bb = _bestOf(x), same = x.sims.every(function(v) { return v.t === bb.t; });
+        var _at = function(X) { var v = x.sims[X - 1]; return React.createElement("td", { key: "x" + X, style: td }, _amt(v.t), v.in2 ? null : React.createElement("div", { style: { fontSize: 9, color: "#A8A29E" } }, "②届かず")); };
+        return React.createElement("tr", { key: i },
+          React.createElement("td", { style: Object.assign({}, td, { textAlign: "left" }) }, o.r.date),
+          React.createElement("td", { style: Object.assign({}, td, { textAlign: "left" }) }, o.r.signal.time || ""),
+          React.createElement("td", { style: Object.assign({}, td, { textAlign: "left" }) }, o.r.stock),
+          React.createElement("td", { style: td }, React.createElement("span", { style: { fontWeight: 800, color: c.fg, background: c.bg, borderRadius: 4, padding: "0 5px" } }, o.kd)),
+          React.createElement("td", { style: td }, _amt(x.cur)),
+          _at(5), _at(10), _at(15), _at(20),
+          React.createElement("td", { style: Object.assign({}, td, { fontWeight: 800 }) }, same ? "どれも同じ" : "＋" + bb.x + "円"));
+      })))) : null);
+  var hk = Object.keys(bestHist).map(Number).sort(function(a, b) { return a - b; });
+  var histLine = hk.length ? React.createElement("div", { key: "hl", style: { fontSize: 10.5, color: "#57534E", marginTop: 8, lineHeight: 1.7 } },
+    React.createElement("b", null, "記録ごとにいちばん良かった〇円（どれも同じ記録は除く）："), hk.map(function(k) { return "＋" + k + "円 " + bestHist[k] + "件"; }).join("・")) : null;
+  return React.createElement("div", null, head, kpi, tbl, histLine, recBox);
+}
+var _CE_SUBTABS = [["five", "⏳ 5分確定待ち"], ["good", "✅ 待つべき場面"], ["bad", "⛔ 待たない場面"], ["detail", "📊 条件ごとの内訳"], ["bsplit", "⚖ 分割の割合"], ["nexthi", "📈 EP①の次の足"], ["offsim", "💹 EP②は＋何円か"], ["topvap", "🎯 直上VAP（確定待ち・次の足・待つか）"]];   // 2026-11-22 🎯・⏭・⏸ は1つにまとめて中で切替（_ElTopVapTabs）
 function _ElCeTabs(props) {
   var _u = _snUseSess("elv.ceSub", _snBSplitReq ? "bsplit" : "five"), sub = _u[0], setSub = _u[1];
   useEffect(function() {
@@ -2847,7 +2968,7 @@ function _ElCeTabs(props) {
     return React.createElement("button", { key: t[0], type: "button", onClick: function() { setSub(t[0]); }, style: { padding: "5px 12px", fontSize: 12, fontWeight: 800, borderRadius: 8, cursor: "pointer", border: "1px solid " + (on ? "#0E7490" : "#D6D3D1"), background: on ? "#0E7490" : "#fff", color: on ? "#fff" : "#57534E" } }, t[1]);
   }));
   return React.createElement("div", null, bar,
-    sub === "five" ? React.createElement(_ElAllCeSection, props) : sub === "bsplit" ? React.createElement(_ElBSplitSection, props) : sub === "nexthi" ? React.createElement(_ElNextHiSection, props) : (sub === "topvap" || sub === "cetop" || sub === "nexttop") ? React.createElement(_ElTopVapTabs, props) : React.createElement(_ElCeSitSection, Object.assign({}, props, { mode: sub, key: "sit" })));
+    sub === "five" ? React.createElement(_ElAllCeSection, props) : sub === "bsplit" ? React.createElement(_ElBSplitSection, props) : sub === "nexthi" ? React.createElement(_ElNextHiSection, props) : sub === "offsim" ? React.createElement(_ElOffSimSection, props) : (sub === "topvap" || sub === "cetop" || sub === "nexttop") ? React.createElement(_ElTopVapTabs, props) : React.createElement(_ElCeSitSection, Object.assign({}, props, { mode: sub, key: "sit" })));
 }
 // ===== 🕯 寄り足 タブ 2026-11-12（📡シグナル総合 → 寄り足ライン の中・ユーザー要望）=====
 // ①寄り足（9:00の1分足・5分足の両方）が陽線／陰線／同時線で、件数・勝率・損切り率・合計／平均の想定損益を比べる。
