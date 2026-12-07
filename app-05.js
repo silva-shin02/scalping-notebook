@@ -3873,7 +3873,7 @@ function _elKakudoCell0(s) {
   var _l = React.createElement("span", { style: { fontSize: 13, fontWeight: 800, color: c.fg } }, k);
   if (!_kdShares(k)) return _l;
   return React.createElement("span", { style: { display: "inline-flex", flexDirection: "column", alignItems: "center", lineHeight: 1.2 } }, _l,   // E・F は下に株数 2026-11-25
-    React.createElement("span", { style: { fontSize: 9.5, fontWeight: 700, color: c.fg, whiteSpace: "nowrap" } }, _dSharesOf(s) + "株"));
+    React.createElement("span", { style: { fontSize: 9.5, fontWeight: 700, color: c.fg, whiteSpace: "nowrap" } }, (k === "F" ? "①" : "") + _dSharesOf(s) + "株"));
 }
 // ===== 仮シグナル（シグナルではあるが合計に算入しないジャンル）2026-09-22 ユーザー決定 =====
 // マスターは custom.provSignalTags（通常の custom.signalTags とは別リスト・排他）。
@@ -4772,7 +4772,7 @@ function _elAllCeAgg(rows) {
 // 2026-11-20z D（ユーザー要望）＝Aに近いが自信がない→株数を抑えて全株ここでエントリー（確定待ちしない＝計算はA）。株数＝signal.dShares（記録ごと・100株刻み・初期値＝設定 custom.dSharesDef・既定200株）。
 //   Dの損益は株数の分だけ縮める（ユーザー決定）＝1000株換算（×_SN_K）の代わりに ×株数/100（_elKWrap の _snKFac）。合計・分析・グレードもその額。記録の保存値は100株のまま（_snK100）。
 // 2026-11-22 D＝Cの分割（①確定待ちor直上VAP＋②さらに上の直上VAP＝指値・signal.ce2TopPx）・これまでのD（株数）はEへ（app-01 一回性 _migKakudoDE1122）。ボタンは文字だけ（ユーザー指示）。
-var _KAKUDO = [["A", "A", "A 最終天井：このラインこそが最終天井＝全株ここでエントリー（確定待ちしない）"], ["B", "B", "B 分割：このラインが基準・さらにOSする可能性も否定できない＝①基準ライン＋②確定待ちor直上VAP に分割"], ["C", "C", "C 自信なし：確定待ちor直上VAPのみ"], ["D", "D", "D 自信なし分割：①確定待ちor直上VAP＋②直上VAP②（指値）に分割"], ["E", "E", "E：Aに近いが自信がない＝株数を抑えて全株ここでエントリー（確定待ちしない）"], ["F", "F", "F：Eの分割＝株数を抑えて ①基準ライン＋②確定待ちor直上VAP に分割（Bの株数版）"]];   // F 2026-11-25
+var _KAKUDO = [["A", "A", "A 最終天井：このラインこそが最終天井＝全株ここでエントリー（確定待ちしない）"], ["B", "B", "B 分割：このラインが基準・さらにOSする可能性も否定できない＝①基準ライン＋②確定待ちor直上VAP に分割"], ["C", "C", "C 自信なし：確定待ちor直上VAPのみ"], ["D", "D", "D 自信なし分割：①確定待ちor直上VAP＋②直上VAP②（指値）に分割"], ["E", "E", "E：Aに近いが自信がない＝株数を抑えて全株ここでエントリー（確定待ちしない）"], ["F", "F", "F：①基準ライン＋②確定待ちor直上VAP に分割・合計はAと同じ1000株（①の株数を指定＝200株なら ①200株＋②800株）"]];   // F 2026-11-25
 var _KAKUDO_COL = { A: { fg: "#15803D", bg: "#DCFCE7", bd: "#86EFAC" }, B: { fg: "#C2410C", bg: "#FFEDD5", bd: "#FDBA74" }, C: { fg: "#57534E", bg: "#E7E5E4", bd: "#A8A29E" }, D: { fg: "#7E22CE", bg: "#F3E8FF", bd: "#D8B4FE" }, E: { fg: "#1D4ED8", bg: "#DBEAFE", bd: "#93C5FD" }, F: { fg: "#BE185D", bg: "#FCE7F3", bd: "#F9A8D4" } };
 function _kdSplit(k) { return k === "B" || k === "D" || k === "F"; }
 function _kdBLike(k) { return k === "B" || k === "F"; }   // F＝Bの株数版（入り方はBと同じ）2026-11-25
@@ -4793,20 +4793,23 @@ function _dSharesOf(s) { return (s && s.dShares != null && s.dShares !== "") ? _
 // Dの株数（100株ずつ）。props: value, onChange(v), def(設定の初期値), onSetDef(v)（この株数を初期値にする）, small
 function _DSharesCtl(p) {
   var v = _dSharesClamp(p.value), sm = !!p.small, c = _KAKUDO_COL.E;
-  var btn = function(lbl, d, k) { return React.createElement("button", { key: k, type: "button", disabled: d < 0 && v <= 100, onClick: function(ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); p.onChange(_dSharesClamp(v + d)); },
+  var btn = function(lbl, d, k) { return React.createElement("button", { key: k, type: "button", disabled: (d < 0 && v <= 100) || (d > 0 && p.max != null && v >= p.max), onClick: function(ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); var nv = _dSharesClamp(v + d); if (p.max != null) nv = Math.min(p.max, nv); p.onChange(nv); },
     style: { padding: "0 6px", fontSize: sm ? 10 : 11, fontWeight: 800, lineHeight: 1.5, border: "1px solid " + c.bd, background: "#fff", color: c.fg, borderRadius: 4, cursor: "pointer" } }, lbl); };
   var sub = { padding: "0 6px", fontSize: 9.5, fontWeight: 700, lineHeight: 1.5, border: "1px solid #D6D3D1", background: "#fff", color: "#78716C", borderRadius: 4, cursor: "pointer", whiteSpace: "nowrap" };
   return React.createElement("span", { style: { display: "inline-flex", alignItems: "center", gap: 4, flexWrap: "wrap" } },
-    React.createElement("span", { style: { fontSize: sm ? 10 : 11, fontWeight: 800, color: "#78716C" } }, "株数"),
+    React.createElement("span", { style: { fontSize: sm ? 10 : 11, fontWeight: 800, color: "#78716C" } }, p.lbl || "株数"),
     React.createElement("span", { style: { fontSize: sm ? 11 : 13, fontWeight: 800, color: c.fg, fontVariantNumeric: "tabular-nums" } }, v.toLocaleString() + "株"),
     btn("−", -100, "m"), btn("＋", 100, "p"),
     (p.def != null && v !== p.def) ? React.createElement("button", { key: "d", type: "button", title: "設定の初期値に戻す", onClick: function(ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); p.onChange(p.def); }, style: sub }, "↺ " + p.def + "株") : null,
-    (p.onSetDef && p.def != null && v !== p.def) ? React.createElement("button", { key: "sd", type: "button", title: "これからのEの初期値をこの株数にする（設定に保存）", onClick: function(ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); p.onSetDef(v); }, style: sub }, "この株数を初期値に") : null);
+    (p.onSetDef && p.def != null && v !== p.def) ? React.createElement("button", { key: "sd", type: "button", title: "これからの" + (p.kd === "F" ? "F" : "E") + "の初期値をこの株数にする（設定に保存）", onClick: function(ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); p.onSetDef(v); }, style: sub }, "この株数を初期値に") : null);
 }
+function _fShSetDefFn(save) { return save ? function(v) { var r = _fRatioOfSh(Math.min(1000, _dSharesClamp(v))); save(function(prev) { return Object.assign({}, prev, { custom: Object.assign({}, prev.custom || {}, { fRatioDef: r }) }); }); } : null; }   // F の①の株数の初期値＝Fの割合の初期値（custom.fRatioDef）に保存 2026-12-07
 function _dSharesSetDefFn(save) { return save ? function(v) { v = _dSharesClamp(v); save(function(prev) { return Object.assign({}, prev, { custom: Object.assign({}, prev.custom || {}, { dSharesDef: v }) }); }); } : null; }
 function _bRatioClamp(v) { v = Number(v); if (isNaN(v)) return 50; return Math.max(0, Math.min(100, Math.round(v / 10) * 10)); }
 function _bRatioDef(data, kd) { var v = data && data.custom ? data.custom[kd === "D" ? "dRatioDef" : kd === "F" ? "fRatioDef" : "bRatioDef"] : null; return (v == null || v === "") ? 50 : _bRatioClamp(v); }   // kd＝"D" なら Dの割合の初期値（custom.dRatioDef）2026-11-22
-function _bRatioOf(s) { return (s && s.bRatio != null && s.bRatio !== "") ? _bRatioClamp(s.bRatio) : 50; }
+function _bRatioOf(s) { if (s && s.kakudo === "F") return _fRatioOfSh(_dSharesOf(s)); return (s && s.bRatio != null && s.bRatio !== "") ? _bRatioClamp(s.bRatio) : 50; }   // 2026-12-07 F＝株数欄がEP①の株数・合計はAと同じ1000株（①の割合＝株数÷1000）
+function _fRatioOfSh(sh) { sh = Number(sh); if (isNaN(sh)) return 20; return Math.max(0, Math.min(100, Math.round(sh / 10))); }
+function _fShDef(data) { return Math.max(100, Math.min(1000, _bRatioDef(data, "F") * 10)); }   // Fの①の株数の初期値＝Fの割合の初期値（custom.fRatioDef）×10
 function _bRatioLbl(w) { return (w / 10) + ":" + ((100 - w) / 10); }   // 表示は10を基準に「3:7」（保存は①の%のまま）2026-11-20g
 // A/B/C の3択ボタン。props: value, onChange(k), small, title
 function _KakudoSeg(p) {
@@ -4863,7 +4866,7 @@ function _kakudoBadge(s, key) {
   var k = _kakudoOf(s); if (!k) return null;
   var c = _KAKUDO_COL[k];
   return React.createElement("span", { key: key, title: (_KAKUDO.filter(function(o) { return o[0] === k; })[0] || [0, 0, ""])[2], style: { fontSize: 9.5, fontWeight: 800, color: c.fg, background: c.bg, border: "1px solid " + c.bd, borderRadius: 4, padding: "0 5px", whiteSpace: "nowrap", lineHeight: 1.5 } },
-    "確度" + k + (_kdSplit(k) ? " " + _bRatioLbl(_bRatioOf(s)) : "") + (_kdShares(k) ? " " + _dSharesOf(s) + "株" : ""));
+    "確度" + k + (_kdSplit(k) ? " " + _bRatioLbl(_bRatioOf(s)) : "") + (_kdShares(k) ? " " + (k === "F" ? "①" : "") + _dSharesOf(s) + "株" : ""));
 }
 // ===== 🎯 確定待ち vs 直上VAP 2026-11-20（ユーザー要望「確度BのEP②と確度Cで、確定待ちで入るべきか直上VAPで待つべきか」）=====
 // 対象＝記録に直上VAP（signal.ceTopPx）が入っていて、最終EP（α）より上の記録。各記録の「EP②（確定待ちor直上VAP）の分だけ」の想定損益（1000株換算・Bの割合は混ぜない）を3通りで出す:
@@ -7330,7 +7333,7 @@ var _SN_K = 10, _SN_KSH = 1000, _EL_K_IN = 0;
 var _SN_STOP_ALLOW_YEN = 15000, _SN_STOP_ALLOW_SH = 1000;   // 1トレードの許容損切り額（推奨損切り値・Bの記録フォーム）2026-11-20w ユーザー指定
 function _snKv(v, f) { return (v == null || isNaN(v)) ? v : Math.round(v * (f == null ? _SN_K : f)); }
 // 倍率：通常は1000株換算（×_SN_K）。確度Dの記録は株数の分だけ（×株数/100）2026-11-20z（第1引数が記録のとき）
-function _snKFac(a0) { return (a0 && typeof a0 === "object" && _kdShares(a0.kakudo)) ? _dSharesOf(a0) / 100 : _SN_K; }
+function _snKFac(a0) { return (a0 && typeof a0 === "object" && a0.kakudo === "E") ? _dSharesOf(a0) / 100 : _SN_K; }   // 2026-12-07 F は合計1000株（Aと同じ）＝株数で割り引かない
 function _snK100(fn) { _EL_K_IN++; try { return fn(); } finally { _EL_K_IN--; } }
 function _elKWrap(fn, kind) {
   return function() {
@@ -11069,9 +11072,12 @@ function EntryRecordForm(_ref_erf) {
     var _was = fKakudo === "B" || fKakudo === "C" || fKakudo === "D" || fKakudo === "F";
     setFKakudo(k); setFCeOn(k !== "A" && k !== "E");   // E（旧D）もAと同じく確定待ちしない 2026-11-20z／2026-11-22 D＝Cの分割は確定待ちオン
     if (_kdSplit(k) && k !== fKakudo) setFBRatio((initSig.kakudo === k && initSig.bRatio != null) ? _bRatioOf(initSig) : _bRatioDef(data, k));   // 割合の初期値はB・Dで別（2026-11-22）
+    if (k === "F" && fKakudo !== "F") setFDShares((initSig.kakudo === "F" && initSig.dShares != null) ? _dSharesOf(initSig) : _fShDef(data));   // 2026-12-07 F の株数＝EP①の株数（初期値はFの割合の初期値から）
+    if (k === "E" && fKakudo === "F") setFDShares((initSig.kakudo === "E" && initSig.dShares != null) ? _dSharesOf(initSig) : _dSharesDef(data));
     if ((k === "B" || k === "C" || k === "D" || k === "F") && !_was) setFCeTopOn(true);   // 2026-11-20z5 B・Cに切り替えたら直上VAPは初期オン（既存記録を開いてBにしたときもオフにならない・ユーザー指摘）
   };
   var _useStateDS = useState(initSig.dShares != null ? _dSharesOf(initSig) : _dSharesDef(data)), fDShares = _useStateDS[0], setFDShares = _useStateDS[1];   // Dの株数（初期値＝設定 custom.dSharesDef）2026-11-20z
+  var _fBR = fKakudo === "F" ? _fRatioOfSh(_dSharesClamp(fDShares)) : fBRatio;   // 2026-12-07 F の割合＝EP①の株数÷1000（合計はAと同じ1000株）
   var _useStateCER = useState(Array.isArray(initSig.ceReasons) ? initSig.ceReasons.slice() : []),   // 確定待ちの理由（選択肢）2026-10-19
     fCeReasons = _useStateCER[0], setFCeReasons = _useStateCER[1];
   var _useStateCRT = useState((function() { var m = (initSig.ceReasonTf && typeof initSig.ceReasonTf === "object") ? Object.assign({}, initSig.ceReasonTf) : {}; if (!initSig.ceReasonTf && initSig.ceTf && Array.isArray(initSig.ceReasons)) initSig.ceReasons.forEach(function(r) { m[r] = initSig.ceTf; }); return m; })()), fCeRTf = _useStateCRT[0], setFCeRTf = _useStateCRT[1];   // 理由ごとの分足 {理由: "1"/"5"/"1,5"} 2026-11-20b
@@ -11261,14 +11267,14 @@ function EntryRecordForm(_ref_erf) {
   // OS1〜5固定欄（scheme:3）: ミラー同期は廃止。hold*/hold2*欄=常に4・5本目の実データ。
   // フォーム状態を仮想signal化し、H1/H2のプレビュー損益・損切り判定は共通ヘルパー（表と同一基準）で算出する。
   // 2026-11-20z3 フォームの金額表示の倍率：Dは株数の分（×株数/100）・ほかは1000株換算（×_SN_K）＝_snKFac と同じ（保存値は100株のまま）
-  var _fKf = _kdShares(fKakudo) ? _dSharesClamp(fDShares) / 100 : _SN_K, _fKLbl = _kdShares(fKakudo) ? _dSharesClamp(fDShares) + "株" : "1000株換算";
+  var _fKf = fKakudo === "E" ? _dSharesClamp(fDShares) / 100 : _SN_K, _fKLbl = fKakudo === "E" ? _dSharesClamp(fDShares) + "株" : "1000株換算";
   var _fVSig = {
     stopHold: _fStopHoldOn ? true : undefined,   // 損切り接触でも次足期待度○なら持ち続ける（保存後の表と同じ判定に揃える）
     ceOn: _fCeActive ? !!fCeOn : undefined, ceIdx: (_fCeActive && _fK0 >= 0) ? _fK0 : null, time: fTime || "",   // 5分足確定足エントリー（保存値と同じ）
     legOpen: _fLegOpen || undefined,   // OS1〜OS5の始値（確定待ちは次の足の始値で約定）2026-11-30
     ep2VapAdj: _fEp2SaveAdj != null ? _fEp2SaveAdj : undefined, ep2RnAdj: _fEp2SaveRn != null ? _fEp2SaveRn : undefined,   // EP②の補正 2026-11-26
     entered: fEntered === true ? true : undefined, eqFill: (fEntered === true && fEqFill === false) ? false : undefined,   // 同値で約定したか 2026-11-26
-    kakudo: fKakudo || undefined, bRatio: _kdSplit(fKakudo) ? fBRatio : undefined, dShares: _kdShares(fKakudo) ? fDShares : undefined,   // エントリー確度（保存値と同じ＝B・Dは損益を混ぜる）2026-11-20
+    kakudo: fKakudo || undefined, bRatio: _kdSplit(fKakudo) ? _fBR : undefined, dShares: _kdShares(fKakudo) ? fDShares : undefined,   // エントリー確度（保存値と同じ＝B・Dは損益を混ぜる）2026-11-20
     ce2Off: _fCe2SaveOff, ce2TopPx: _fCe2SaveTop,   // 確度Dの②＝EP①＋〇円 or 直上VAP②（保存値と同じ）2026-11-22b・2026-11-24
     ceTopPx: (fCeOn && fCeTopOn && fCeTopPx !== "" && !isNaN(Number(fCeTopPx))) ? Number(fCeTopPx) : null,   // 直上VAP（保存値と同じ）2026-10-28
     levelPrice: fLevelPrice !== "" && !isNaN(Number(fLevelPrice)) ? Number(fLevelPrice) : null,
@@ -11876,7 +11882,7 @@ function EntryRecordForm(_ref_erf) {
       ceOn: _fCeActive ? !!fCeOn : undefined,   // 確定待ち（旧5分足確定足 2026-10-17→10-19改称・手動のみ）: boolean＝導入後の記録
       ceIdx: (_fCeActive && _fK0 >= 0) ? _fK0 : null,   // チェック欄が指していた足（α値に届いた最初の足・0=OS1）
       legOpen: _fLegOpen || null,   // OS1〜OS5の始値（株価）2026-11-30＝確定待ちは次の足の始値で約定
-      kakudo: fKakudo || null, bRatio: _kdSplit(fKakudo) ? fBRatio : null, dShares: _kdShares(fKakudo) ? fDShares : null,
+      kakudo: fKakudo || null, bRatio: _kdSplit(fKakudo) ? _fBR : null, dShares: _kdShares(fKakudo) ? fDShares : null,
       ep2VapAdj: _fEp2SaveAdj, ep2RnAdj: _fEp2SaveRn,   // EP②の補正（分割）2026-11-26
       eqFill: (fEntered === true && fEqFill === false) ? false : null,   // 実エントリーでも同値では約定しなかった 2026-11-26
       ce2Off: _fCe2SaveOff, ce2TopPx: _fCe2SaveTop,   // 2026-11-24 直上VAP②（株価）方式を追加＝どちらか一方だけ保存   // 確度Dの②＝EP①の約定値より〇円上 2026-11-22b（旧 ce2TopPx＝株価は使わない）   // 確度Dの②＝さらに上の直上VAP（株価）2026-11-22   // Dの株数 2026-11-20z   // エントリー確度 A/B/C・Bの①の割合% 2026-11-20
@@ -13456,7 +13462,7 @@ function EntryRecordForm(_ref_erf) {
                 React.createElement("span", { style: { fontWeight: 800, color: "#44403C" } }, "エントリー確度"),
                 React.createElement(_KakudoSeg, { value: fKakudo, onChange: _pickKakudo, letters: true, only: _fCloseSig ? _SN_CLOSE_KD : null }),   // 確定浮き足残りは C・D だけ 2026-11-25
                 (_fCloseSig && fKakudo && _SN_CLOSE_KD.indexOf(fKakudo) < 0) ? React.createElement("span", { style: { fontSize: 10, fontWeight: 800, color: "#DC2626" } }, "確度" + fKakudo + "は使えません（" + _SN_CLOSE_SIG + "は C・D だけ）") : null,
-                _kdShares(fKakudo) ? React.createElement(_DSharesCtl, { value: fDShares, onChange: setFDShares, def: _dSharesDef(data), onSetDef: _dSharesSetDefFn(save) }) : null,   // 2026-11-20z2 株数は確度の右（枠・説明なし）
+                fKakudo === "F" ? React.createElement(_DSharesCtl, { value: fDShares, onChange: setFDShares, def: _fShDef(data), onSetDef: _fShSetDefFn(save), lbl: "EP①の株数", max: 1000, kd: "F" }) : _kdShares(fKakudo) ? React.createElement(_DSharesCtl, { value: fDShares, onChange: setFDShares, def: _dSharesDef(data), onSetDef: _dSharesSetDefFn(save) }) : null,   // 2026-11-20z2 株数は確度の右（枠・説明なし）
                 _fKikiChip("kd"),   // 🛡 危機一髪（確度）2026-11-29c
                 !fKakudo ? React.createElement("span", { style: { fontSize: 10, fontWeight: 700, color: (isEdit && fCeOn) ? "#0E7490" : "#DC2626" } }, (isEdit && fCeOn) ? "未設定（確定待ちオン）" : isEdit ? "未設定" : "必須（選ぶと基準ラインの欄が出ます）") : null),
               _reasonEl,   // 2026-11-20j B・Cにした理由はエントリー確度の直下（ユーザー指示）
@@ -13473,7 +13479,7 @@ function EntryRecordForm(_ref_erf) {
               !_kdOpen ? null : _kdBLike(fKakudo) ? React.createElement("div", { style: _boxS(c.bd, fKakudo === "F" ? _KAKUDO_COL.F.bg : "#FFF7ED") },
                 React.createElement("div", { style: _rowS },
                   React.createElement("span", { style: { fontWeight: 700, color: "#78716C" } }, "割合"),
-                  React.createElement(_BRatioCtl, { value: fBRatio, onChange: setFBRatio, def: _bRatioDef(data, fKakudo), kd: fKakudo }),
+                  fKakudo === "F" ? React.createElement("span", { style: { fontWeight: 800, color: _KAKUDO_COL.F.fg, fontVariantNumeric: "tabular-nums" } }, "①" + _dSharesClamp(fDShares) + "株：②" + Math.max(0, 1000 - _dSharesClamp(fDShares)) + "株（" + _bRatioLbl(_fBR) + "・合計1000株）") : React.createElement(_BRatioCtl, { value: fBRatio, onChange: setFBRatio, def: _bRatioDef(data, fKakudo), kd: fKakudo }),   // 2026-12-07 F は株数欄（EP①の株数）から決まる
                   React.createElement(_BSplitLinkBtn, { data: data, save: save, kd: fKakudo === "F" ? "F" : undefined }),
                   React.createElement("span", { style: { fontSize: 10, color: "#78716C" } }, "想定損益＝EP①の損益×①の割合＋EP②の損益×②の割合（EP②が入らなければ0円）"),
                 React.createElement("div", { style: { borderTop: "1px dashed " + c.bd, alignSelf: "stretch", width: "100%", height: 0 } }),   // 2026-11-20i 割合はEP①の上・点線で区切る（ユーザー指示）
@@ -13490,7 +13496,7 @@ function EntryRecordForm(_ref_erf) {
                 (function() {
                   var _lv = parseFloat(fLevelPrice), _hasLv = fLevelPrice !== "" && !isNaN(_lv);
                   if (_fAlpha == null || isNaN(_fAlpha)) return null;
-                  var _w = (fBRatio != null ? fBRatio : 50) / 100, _allow = _SN_STOP_ALLOW_YEN / _SN_STOP_ALLOW_SH;
+                  var _w = (_fBR != null ? _fBR : 50) / 100, _allow = _SN_STOP_ALLOW_YEN / _SN_STOP_ALLOW_SH;
                   var _a2 = (fCeOn && fCeTopOn && _fCeTopRel != null) ? _fCeTopRel : null;
                   var _x = (_a2 != null) ? (_w * _fAlpha + (1 - _w) * _a2 + _allow) : (_w > 0 ? _fAlpha + _allow / _w : null);
                   if (_x == null) return null;
@@ -13549,7 +13555,7 @@ function EntryRecordForm(_ref_erf) {
                     : React.createElement("span", { style: { fontSize: 11, color: _sdF.le1 ? "#B91C1C" : cD.fg, fontWeight: 700 } }, _sdF.le1 ? "→ 直上VAP②が①の約定値以下なので入らず（②は未エントリー＝0円）" : "→ ①を持っている間に届かず（②は未エントリー＝0円）");
                   var _stopEl = (function() {   // 推奨損切り値（Bと同じ式・①＝直上VAP）2026-11-22
                     if (_fAlpha == null || isNaN(_fAlpha)) return null;
-                    var _w = (fBRatio != null ? fBRatio : 50) / 100, _allow = _SN_STOP_ALLOW_YEN / _SN_STOP_ALLOW_SH;
+                    var _w = (_fBR != null ? _fBR : 50) / 100, _allow = _SN_STOP_ALLOW_YEN / _SN_STOP_ALLOW_SH;
                     var _a1 = (fCeOn && fCeTopOn && _fCeTopRel != null) ? _fCeTopRel : _fAlpha, _a2 = _fCe2Top ? ((_fCe2Rel != null && _fCe2Rel > _a1) ? _fCe2Rel : null) : (_fCe2OffOk ? Math.round((_a1 + Number(fCe2Off)) * 100) / 100 : null);   // ②＝①＋〇円 2026-11-22b／直上VAP②（①以下なら①だけ前提）2026-11-24
                     var _x = (_a2 != null) ? (_w * _a1 + (1 - _w) * _a2 + _allow) : (_w > 0 ? _a1 + _allow / _w : null);
                     if (_x == null) return null;

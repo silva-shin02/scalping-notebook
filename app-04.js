@@ -5318,8 +5318,8 @@ function _EpnCalcForm(_p) {
     // ⚠️表示だけの撤去＝推奨基本αの計算(_epnCascade/autoPick)も、それを既定値に使う採用α欄も無改修。_pickLine は未使用になるが保持（無害）。
     // 確度は基準ラインの上（記録フォームと同じ順）2026-11-25 ユーザー決定
     React.createElement(_EpnKakudoBox, { kakudo: nKakudo, bRatio: nBRatio, ceTopPx: nCeTopPx, ce2TopPx: nCe2Top, ep: epFinal, lv: levelN, topFin: _nTopFin(nCeTopPx), top2Fin: _nTopFin(nCe2Top), ceTopOn: nCeTopOn, onCeTopOn: setNCeTopOn, ce2UseOff: nCe2UseOff, onCe2UseOff: setNCe2UseOff, ce2Off: nCe2Off, onCe2Off: setNCe2Off, def: _bRatioDef(data, nKakudo), data: data, save: save,
-      dShares: nDShares, dDef: _dSharesDef(data), onDShares: setNDShares,
-      onKakudo: function(k) { if (_kdSplit(k) && k !== nKakudo) setNBRatio(_bRatioDef(data, k)); setNKakudo(k); }, onBRatio: setNBRatio, onCeTopPx: setNCeTopPx, onCe2TopPx: setNCe2Top }),
+      dShares: nDShares, dDef: nKakudo === "F" ? _fShDef(data) : _dSharesDef(data), onDShares: function(v) { setNDShares(v); if (nKakudo === "F") setNBRatio(_fRatioOfSh(v)); },   // 2026-12-07 F＝株数がEP①の株数（割合も連動）
+      onKakudo: function(k) { if (_kdSplit(k) && k !== nKakudo) setNBRatio(_bRatioDef(data, k)); if (k === "F" && nKakudo !== "F") setNDShares(_fShDef(data)); if (k === "E" && nKakudo === "F") setNDShares(_dSharesDef(data)); setNKakudo(k); }, onBRatio: setNBRatio, onCeTopPx: setNCeTopPx, onCe2TopPx: setNCe2Top }),
     _lrow("基準ライン", React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 4 } },
       React.createElement("input", { type: "text", inputMode: "decimal", value: nLevel, placeholder: "—",
         onChange: function(e) { setNLevel(_toHankakuDecimal(e.target.value)); }, style: Object.assign({}, _inpStyle, { width: 72 }) }),
@@ -5458,11 +5458,11 @@ function _EpnKakudoBox(p) {
       k ? null : React.createElement("span", { style: { fontSize: 9.5, color: "#A8A29E" } }, "未選択")),
     k === "A" ? React.createElement("div", { style: { color: c.fg, fontWeight: 700 } }, "全株 EP " + (p.ep != null ? p.ep + "円" : "—") + " で入る") : null,
     _kdShares(k) ? React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 3 } },
-      React.createElement(_DSharesCtl, { value: p.dShares, onChange: p.onDShares, def: p.dDef, onSetDef: _dSharesSetDefFn(p.save), small: true }),
-      React.createElement("div", { style: { color: c.fg, fontWeight: 700 } }, _dSharesClamp(p.dShares) + "株" + (k === "F" ? "（①②の合計）" : " EP " + (p.ep != null ? p.ep + "円" : "—") + " で入る"))) : null,
+      React.createElement(_DSharesCtl, k === "F" ? { value: p.dShares, onChange: p.onDShares, def: p.dDef, onSetDef: _fShSetDefFn(p.save), small: true, lbl: "EP①の株数", max: 1000, kd: "F" } : { value: p.dShares, onChange: p.onDShares, def: p.dDef, onSetDef: _dSharesSetDefFn(p.save), small: true }),
+      React.createElement("div", { style: { color: c.fg, fontWeight: 700 } }, k === "F" ? "①" + _dSharesClamp(p.dShares) + "株：②" + Math.max(0, 1000 - _dSharesClamp(p.dShares)) + "株（合計1000株）" : _dSharesClamp(p.dShares) + "株 EP " + (p.ep != null ? p.ep + "円" : "—") + " で入る")) : null,
     _kdBLike(k) ? React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 3 } },
       React.createElement("div", { style: { color: c.fg, fontWeight: 700 } }, "EP①（基準ライン） " + (p.ep != null ? p.ep + "円" : "—")),
-      React.createElement(_BRatioCtl, { value: p.bRatio, onChange: p.onBRatio, def: p.def, small: true, kd: k }),
+      k === "F" ? null : React.createElement(_BRatioCtl, { value: p.bRatio, onChange: p.onBRatio, def: p.def, small: true, kd: k }),   // F の割合は EP①の株数から 2026-12-07
       React.createElement("div", null, React.createElement(_BSplitLinkBtn, { small: true, data: p.data, save: p.save, kd: k === "F" ? "F" : undefined }))) : null,
     k === "D" ? React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 3 } },
       React.createElement(_BRatioCtl, { value: p.bRatio, onChange: p.onBRatio, def: p.def, small: true, kd: "D" }),
@@ -5517,7 +5517,7 @@ function _EpnKakudoCard(p) {
   var _tpL = function(v) { var f = _fin(v); return v + "円" + (f != null && f !== v ? "→" + f + "円" : ""); };
   var rows = [];
   if (_kdBLike(k)) {
-    if (k === "F") rows.push(React.createElement("div", { key: "s", style: { fontWeight: 800, color: c.fg } }, _dSharesOf(e) + "株（①②の合計）"));
+    if (k === "F") rows.push(React.createElement("div", { key: "s", style: { fontWeight: 800, color: c.fg } }, "①" + _dSharesOf(e) + "株：②" + Math.max(0, 1000 - _dSharesOf(e)) + "株（合計1000株）"));
     rows.push(React.createElement("div", { key: "1", style: { fontWeight: 800, color: c.fg } }, "EP① " + e.ep + "円（" + (w / 10) + "）"));
     rows.push(React.createElement("div", { key: "2", style: { fontWeight: 800, color: "#0E7490" } }, "EP② 確定待ち" + (tp != null ? "or直上VAP " + _tpL(tp) : "") + "（" + ((100 - w) / 10) + "）"));
   } else if (k === "C") {
@@ -5534,9 +5534,9 @@ function _EpnKakudoCard(p) {
   return React.createElement("div", { style: { marginTop: 2, display: "flex", flexDirection: "column", gap: 1, fontSize: 10.5, lineHeight: 1.35, opacity: p.done ? 0.6 : 1 } },
     React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" } },
       React.createElement("span", { style: { fontSize: 9.5, fontWeight: 800, color: "#78716C" } }, "確度"),
-      React.createElement(_KakudoSeg, { value: k, small: true, onChange: function(nk) { var patch = { kakudo: nk === k ? null : nk }; if (nk === "B" && k !== "B") patch.bRatio = p.def; if (nk === "D" && k !== "D") patch.bRatio = (p.dRDef != null ? p.dRDef : 50); if (nk === "F" && k !== "F") patch.bRatio = (p.fRDef != null ? p.fRDef : 50); if (_kdShares(nk) && e.dShares == null) patch.dShares = p.dDef || 200; p.onSet(patch); } }),
-      _kdSplit(k) ? React.createElement(_BRatioCtl, { value: w, small: true, kd: k, onChange: function(v) { p.onSet({ bRatio: v }); } }) : null,
-      _kdShares(k) ? React.createElement(_DSharesCtl, { value: _dSharesOf(e), small: true, onChange: function(v) { p.onSet({ dShares: v }); } }) : null),
+      React.createElement(_KakudoSeg, { value: k, small: true, onChange: function(nk) { var patch = { kakudo: nk === k ? null : nk }; if (nk === "B" && k !== "B") patch.bRatio = p.def; if (nk === "D" && k !== "D") patch.bRatio = (p.dRDef != null ? p.dRDef : 50); if (nk === "F" && k !== "F") patch.bRatio = (p.fRDef != null ? p.fRDef : 50); if (_kdShares(nk) && e.dShares == null) patch.dShares = p.dDef || 200; if (nk === "F" && k !== "F") patch.dShares = Math.max(100, Math.min(1000, (p.fRDef != null ? p.fRDef : 50) * 10)); p.onSet(patch); } }),
+      (_kdSplit(k) && k !== "F") ? React.createElement(_BRatioCtl, { value: w, small: true, kd: k, onChange: function(v) { p.onSet({ bRatio: v }); } }) : null,
+      k === "F" ? React.createElement(_DSharesCtl, { value: _dSharesOf(e), small: true, lbl: "EP①", max: 1000, kd: "F", onChange: function(v) { p.onSet({ dShares: v, bRatio: _fRatioOfSh(v) }); } }) : _kdShares(k) ? React.createElement(_DSharesCtl, { value: _dSharesOf(e), small: true, onChange: function(v) { p.onSet({ dShares: v }); } }) : null),
     rows);
 }
 function EpNaviPanel(_refEPN) {
