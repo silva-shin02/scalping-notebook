@@ -2954,7 +2954,109 @@ function _ElOffSimSection(props) {
     React.createElement("b", null, "記録ごとにいちばん良かった〇円（どれも同じ記録は除く）："), hk.map(function(k) { return "＋" + k + "円 " + bestHist[k] + "件"; }).join("・")) : null;
   return React.createElement("div", null, head, kpi, tbl, histLine, recBox);
 }
-var _CE_SUBTABS = [["five", "⏳ 5分確定待ち"], ["good", "✅ 待つべき場面"], ["bad", "⛔ 待たない場面"], ["detail", "📊 条件ごとの内訳"], ["bsplit", "⚖ 分割の割合"], ["nexthi", "📈 EP①の次の足"], ["offsim", "💹 EP②は＋何円か"], ["topvap", "🎯 直上VAP（確定待ち・次の足・待つか）"]];   // 2026-11-22 🎯・⏭・⏸ は1つにまとめて中で切替（_ElTopVapTabs）
+// 🚪 5分確定足で撤退か 2026-12-07（ユーザー要望「エントリーした足が5分足確定足の場合に、その足のうちに撤退したほうがいいのか、ホールドしてよいのか」）：⏳ のサブタブ "exit5"。
+//   対象＝エントリー足（EP足・分割は①のEP足・次の足の始値で入ったときはその足）が5分足の確定足（_epIs5mConf）の記録。
+//   撤退＝EP足の終値で手じまい（_elDynPlanned＝表の「EP損益」と同じ・分割は割合で混ぜた値）／ホールド＝今の想定損益（_elHoldFinalParts・次足期待度どおり）。金額は表と同じ（1000株換算）。
+function _elExit5Row(s, alpha, cutLine) {
+  if (!s || alpha == null || !_epIsV2(s)) return null;
+  var A = Number(alpha); if (isNaN(A)) return null;
+  var cut = cutLine != null ? cutLine : 15;
+  var D = _elSplitDef(s, A), sE = D ? D.sA : s, aE = D ? D.aA : A;
+  var r = _epResolve(sE, aE);
+  if (!r || r.epIdx < 0) return { skip: "noep" };
+  if (r.judge !== "ok") return { skip: "x" };
+  if (!/^(\d{1,2}):(\d{2})/.test(s.time || "")) return { skip: "notime" };
+  if (!_epIs5mConf(s.time, r.epIdx)) return null;
+  var ex = _elDynPlanned(s, A, cut), hp = _elHoldFinalParts(s, A, cut), ho = (hp && hp.main != null) ? hp.main : null;
+  if (ex == null || isNaN(Number(ex)) || ho == null) return { skip: "noamt", k0: r.epIdx };
+  var xp = _epNextExpAt(sE, r.epIdx);
+  return { k0: r.epIdx, t: _epCeTimeAt(s.time, r.epIdx), ex: Number(ex), ho: ho, d: ho - Number(ex), xp: (xp === "○" || xp === "△" || xp === "×") ? xp : "" };
+}
+var _EXIT5_XP = [["○", "○（ホールドした）"], ["△", "△（ホールドした）"], ["×", "×（EP足で撤退した）"], ["", "未入力"]];
+function _ElExit5Section(props) {
+  var recs = props.recs || [], aiOf = props.aiOf;
+  var _uO = useState(false), open = _uO[0], setOpen = _uO[1];
+  var ok = [], skipN = 0;
+  recs.forEach(function(r) {
+    var a = aiOf(r) || {}, x = _elExit5Row(r.signal, a.alpha, a.cutLine);
+    if (!x) return;
+    if (x.skip) { if (x.skip === "noamt") skipN++; return; }
+    ok.push({ r: r, x: x });
+  });
+  var n = ok.length;
+  var _agg = function(list) {
+    var g = { n: list.length, ex: 0, ho: 0, hw: 0, ew: 0, eq: 0 };
+    list.forEach(function(o) { g.ex += o.x.ex; g.ho += o.x.ho; if (o.x.d > 0) g.hw++; else if (o.x.d < 0) g.ew++; else g.eq++; });
+    return g;
+  };
+  var all = _agg(ok);
+  var _amt = function(v, bold) { return React.createElement("span", { style: { fontWeight: bold ? 900 : 700, color: _elPnlColor(v), fontVariantNumeric: "tabular-nums" } }, _elPnlFmt(v == null ? null : Math.round(v))); };
+  var _card = function(title, main, sub, key) {
+    return React.createElement("div", { key: key, style: { flex: "1 1 150px", minWidth: 0, background: "#FAFAF9", border: "1px solid #E7E5E4", borderRadius: 10, padding: "8px 10px" } },
+      React.createElement("div", { style: { fontSize: 10, fontWeight: 700, color: "#78716C" } }, title),
+      React.createElement("div", { style: { marginTop: 3, fontSize: 15, fontWeight: 800, color: "#1C1917", fontVariantNumeric: "tabular-nums" } }, main),
+      sub ? React.createElement("div", { style: { marginTop: 3, fontSize: 10, color: "#78716C", lineHeight: 1.5 } }, sub) : null);
+  };
+  var head = React.createElement("div", { key: "h", style: { marginBottom: 8 } },
+    React.createElement("div", { style: { fontSize: 12.5, fontWeight: 800, color: "#1A1714" } }, "🚪 5分確定足で撤退か ― エントリー足が5分足の確定足のとき、その足で撤退 vs ホールド"),
+    React.createElement("div", { style: { fontSize: 10, color: "#78716C", marginTop: 3, lineHeight: 1.6 } },
+      "対象＝エントリーした足（EP足・分割はEP①の足）が5分足の確定足（1分足の時刻の分の1の位が4か9）の記録。撤退＝EP足の終値で手じまい（表の「EP損益」と同じ）・ホールド＝今の想定損益（次足期待度どおり）。差＝ホールド−撤退（＋ならホールドのほうが良かった）。記録の次足期待度が×（EP足で撤退した）の記録は2つが同じ額になります。金額は表と同じ（1000株換算）。対象＝合計損益に入る記録（期間は上の選択どおり）。"));
+  if (!n) return React.createElement("div", null, head, React.createElement("div", { style: { color: "#bbb", textAlign: "center", padding: "16px 0", fontSize: 12 } }, "対象の記録がありません"));
+  var better = all.ho > all.ex ? "ホールド" : all.ho < all.ex ? "撤退" : "同じ";
+  var kpi = React.createElement("div", { key: "k", style: { display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 8 } },
+    _card("対象", n + "件", skipN ? "除外：EP足の終値が無く額が出ない " + skipN + "件" : null, "k1"),
+    _card("EP足の終値で撤退", _amt(all.ex), React.createElement("span", null, "1件あたり ", _amt(all.ex / n)), "k2"),
+    _card("ホールド（今の想定損益）", _amt(all.ho), React.createElement("span", null, "1件あたり ", _amt(all.ho / n)), "k3"),
+    _card("合計で良いのは", better, React.createElement("span", null, "差（ホールド−撤退） ", _amt(all.ho - all.ex), React.createElement("br"), "ホールドが良い " + all.hw + "件・撤退が良い " + all.ew + "件・同じ " + all.eq + "件"), "k4"));
+  var th = { padding: "4px 6px", fontSize: 10.5, fontWeight: 800, color: "#57534E", borderBottom: "1px solid #E7E5E4", textAlign: "right", whiteSpace: "nowrap" };
+  var td = { padding: "3px 6px", fontSize: 11.5, textAlign: "right", borderBottom: "1px solid #F5F5F4", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" };
+  var _star = function(on) { return on ? React.createElement("span", { style: { color: "#D97706", marginLeft: 3 } }, "★") : null; };
+  var _row = function(lbl, g, key, bold) {
+    return React.createElement("tr", { key: key, style: bold ? { background: "#F5F5F4" } : null },
+      React.createElement("td", { style: Object.assign({}, td, { textAlign: "left", fontWeight: 800 }) }, lbl),
+      React.createElement("td", { style: td }, g.n + "件"),
+      React.createElement("td", { style: td }, _amt(g.ex, true), _star(g.n && g.ex > g.ho)),
+      React.createElement("td", { style: td }, _amt(g.ho, true), _star(g.n && g.ho > g.ex)),
+      React.createElement("td", { style: td }, _amt(g.ho - g.ex)),
+      React.createElement("td", { style: td }, g.hw + " / " + g.ew + " / " + g.eq));
+  };
+  var _tbl = function(title, rowsEls, key, firstHead) {
+    return React.createElement("div", { key: key, style: { marginTop: 8 } },
+      React.createElement("div", { style: { fontSize: 11, fontWeight: 800, color: "#57534E", marginBottom: 3 } }, title),
+      React.createElement("div", { style: { overflowX: "auto" } }, React.createElement("table", { style: { borderCollapse: "collapse", minWidth: 460, width: "100%" } },
+        React.createElement("thead", null, React.createElement("tr", null, [firstHead, "件数", "撤退（EP足の終値）", "ホールド（想定損益）", "差（ホールド−撤退）", "ホールドが良い / 撤退が良い / 同じ"].map(function(h, i) { return React.createElement("th", { key: i, style: Object.assign({}, th, i === 0 ? { textAlign: "left" } : null) }, h); }))),
+        React.createElement("tbody", null, rowsEls))));
+  };
+  var xpRows = [_row("すべて", all, "all", true)].concat(_EXIT5_XP.map(function(p) {
+    var g = _agg(ok.filter(function(o) { return o.x.xp === p[0]; }));
+    return g.n ? _row(p[1], g, "xp" + p[0]) : null;
+  }));
+  var osRows = [0, 1, 2, 3, 4].map(function(k) {
+    var g = _agg(ok.filter(function(o) { return o.x.k0 === k; }));
+    return g.n ? _row("OS" + (k + 1), g, "os" + k) : null;
+  });
+  var tbl1 = _tbl("記録の判断（EP足の次足期待度）ごと", xpRows, "t1", "EP足の次足期待度");
+  var tbl2 = _tbl("EP足の位置ごと", osRows, "t2", "EP足");
+  var list = ok.slice().sort(function(a, b) { return String(b.r.date).localeCompare(String(a.r.date)) || String(b.r.signal.time || "").localeCompare(String(a.r.signal.time || "")); });
+  var recBox = React.createElement("div", { key: "r", style: { marginTop: 10 } },
+    React.createElement("button", { type: "button", onClick: function() { setOpen(!open); }, style: { padding: "4px 10px", fontSize: 11, fontWeight: 700, borderRadius: 8, cursor: "pointer", border: "1px solid #D6D3D1", background: "#fff", color: "#57534E" } }, (open ? "▼" : "▶") + " 記録ごと（" + n + "件）"),
+    open ? React.createElement("div", { style: { overflowX: "auto", marginTop: 6 } }, React.createElement("table", { style: { borderCollapse: "collapse", minWidth: 520 } },
+      React.createElement("thead", null, React.createElement("tr", null, ["日付", "時刻", "銘柄", "EP足", "次足期待度", "撤退", "ホールド", "差"].map(function(h, i) { return React.createElement("th", { key: i, style: Object.assign({}, th, i < 3 ? { textAlign: "left" } : null) }, h); }))),
+      React.createElement("tbody", null, list.map(function(o, i) {
+        var x = o.x, hiH = x.d > 0, hiE = x.d < 0;
+        return React.createElement("tr", { key: i },
+          React.createElement("td", { style: Object.assign({}, td, { textAlign: "left" }) }, o.r.date),
+          React.createElement("td", { style: Object.assign({}, td, { textAlign: "left" }) }, o.r.signal.time || ""),
+          React.createElement("td", { style: Object.assign({}, td, { textAlign: "left" }) }, o.r.stock),
+          React.createElement("td", { style: td }, "OS" + (x.k0 + 1) + (x.t ? "（" + x.t + "）" : "")),
+          React.createElement("td", { style: td }, x.xp || "—"),
+          React.createElement("td", { style: Object.assign({}, td, hiE ? { background: "#FEF3C7" } : null) }, _amt(x.ex)),
+          React.createElement("td", { style: Object.assign({}, td, hiH ? { background: "#FEF3C7" } : null) }, _amt(x.ho)),
+          React.createElement("td", { style: td }, _amt(x.d)));
+      })))) : null);
+  return React.createElement("div", null, head, kpi, tbl1, tbl2, recBox);
+}
+var _CE_SUBTABS = [["five", "⏳ 5分確定待ち"], ["good", "✅ 待つべき場面"], ["bad", "⛔ 待たない場面"], ["detail", "📊 条件ごとの内訳"], ["bsplit", "⚖ 分割の割合"], ["nexthi", "📈 EP①の次の足"], ["offsim", "💹 EP②は＋何円か"], ["exit5", "🚪 5分確定足で撤退か"], ["topvap", "🎯 直上VAP（確定待ち・次の足・待つか）"]];   // 2026-11-22 🎯・⏭・⏸ は1つにまとめて中で切替（_ElTopVapTabs）
 function _ElCeTabs(props) {
   var _u = _snUseSess("elv.ceSub", _snBSplitReq ? "bsplit" : "five"), sub = _u[0], setSub = _u[1];
   useEffect(function() {
@@ -2968,7 +3070,7 @@ function _ElCeTabs(props) {
     return React.createElement("button", { key: t[0], type: "button", onClick: function() { setSub(t[0]); }, style: { padding: "5px 12px", fontSize: 12, fontWeight: 800, borderRadius: 8, cursor: "pointer", border: "1px solid " + (on ? "#0E7490" : "#D6D3D1"), background: on ? "#0E7490" : "#fff", color: on ? "#fff" : "#57534E" } }, t[1]);
   }));
   return React.createElement("div", null, bar,
-    sub === "five" ? React.createElement(_ElAllCeSection, props) : sub === "bsplit" ? React.createElement(_ElBSplitSection, props) : sub === "nexthi" ? React.createElement(_ElNextHiSection, props) : sub === "offsim" ? React.createElement(_ElOffSimSection, props) : (sub === "topvap" || sub === "cetop" || sub === "nexttop") ? React.createElement(_ElTopVapTabs, props) : React.createElement(_ElCeSitSection, Object.assign({}, props, { mode: sub, key: "sit" })));
+    sub === "five" ? React.createElement(_ElAllCeSection, props) : sub === "bsplit" ? React.createElement(_ElBSplitSection, props) : sub === "nexthi" ? React.createElement(_ElNextHiSection, props) : sub === "offsim" ? React.createElement(_ElOffSimSection, props) : sub === "exit5" ? React.createElement(_ElExit5Section, props) : (sub === "topvap" || sub === "cetop" || sub === "nexttop") ? React.createElement(_ElTopVapTabs, props) : React.createElement(_ElCeSitSection, Object.assign({}, props, { mode: sub, key: "sit" })));
 }
 // ===== 🕯 寄り足 タブ 2026-11-12（📡シグナル総合 → 寄り足ライン の中・ユーザー要望）=====
 // ①寄り足（9:00の1分足・5分足の両方）が陽線／陰線／同時線で、件数・勝率・損切り率・合計／平均の想定損益を比べる。
