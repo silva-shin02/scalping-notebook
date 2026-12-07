@@ -6176,7 +6176,13 @@ function _elCollisionExcludedSet(data, scopeStock) {
 }
 // r={stock,date,signal} が合計から外れているか／選抜された側（※被り有）か。
 // 第3引数 scope（銘柄名）を渡すと同一銘柄内のみのグループを参照＝銘柄別ビュー用。省略時は全銘柄横断 2026-07-08。
-function _elCollExcluded(data, r, scope) { return !!(r && r.signal && _elCollisionExcludedSet(data, scope).excluded[_elCollKey(r.stock, r.date, r.signal)]); }
+function _elCollExcluded(data, r, scope) { return !!(r && r.signal && _elCollExclAt(data, r.stock, r.date, r.signal, scope)); }
+// 2026-12-07 銘柄別（scope あり）でも、全銘柄で見た被りの組があればその結果（被り選外は合計に入れない・早見表 _elCollExclMixed と同じ）・無ければ銘柄の中の被り（ユーザー指示「被り選外も合計に入るの？」）
+function _elCollExclAt(data, stock, date, s, scope) {
+  var k = _elCollKey(stock, date, s);
+  if (scope) { var g = _elCollisionExcludedSet(data, null); if (g.groupOf && g.groupOf[k]) return !!g.excluded[k]; }
+  return !!_elCollisionExcludedSet(data, scope).excluded[k];
+}
 function _elCollMarked(data, r, scope) { return !!(r && r.signal && _elCollisionExcludedSet(data, scope).marked[_elCollKey(r.stock, r.date, r.signal)]); }
 // 選抜待ち（＝未選択グループの一員）。excludedにも入っているので合計からは既に外れている 2026-08-19。
 function _elCollPending(data, r, scope) { return !!(r && r.signal && _elCollisionExcludedSet(data, scope).pending[_elCollKey(r.stock, r.date, r.signal)]); }
@@ -6191,7 +6197,7 @@ function _elCollGroupOf(data, r, scope) {
   return g ? st.groups[g] : null;
 }
 // signal直渡し版（recラッパーが無いループ用: カレンダー月次/日別ランク・検索日カード・早見表等）。scope省略=全銘柄横断。
-function _elCollExcludedSig(data, stock, date, s, scope) { return !!(s && _elCollisionExcludedSet(data, scope).excluded[_elCollKey(stock, date, s)]); }
+function _elCollExcludedSig(data, stock, date, s, scope) { return !!(s && _elCollExclAt(data, stock, date, s, scope)); }
 // recs配列中の「合計から落ちた」件数（KPI等の可視化用）。選抜待ちも**数に含める** 2026-08-19b。
 // ⚠️一度は選抜待ちを除いて数えていたが、警告バーを持たないビュー（記録帳KPI・銘柄タブ等）で
 //   「被り除外0件」と出るのに金額だけ消える＝無言の欠損になるため差し戻した。組数は_elCollPendingGroupCountで別に出す。
