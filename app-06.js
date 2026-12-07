@@ -2256,14 +2256,14 @@ function _ElBSplitSection(props) {
     React.createElement("span", { style: { fontSize: 11, fontWeight: 800, color: "#57534E", marginRight: 2 } }, "確度"),
     _pill(!isD, "B（①基準ライン＋②確定待ちor直上VAP）", function() { setMode("B"); setFil("all"); }, "m_B"),
     _pill(isD, "D（①確定待ちor直上VAP＋②EP①より〇円上）", function() { setMode("D"); setFil("all"); }, "m_D"),
-    _pill(isF, "F（Bの株数版）", function() { setMode("F"); setFil("all"); }, "m_F"));
+    _pill(isF, "F（①の株数で分割）", function() { setMode("F"); setFil("all"); }, "m_F"));
   var head = isD ? React.createElement("div", { key: "h", style: { marginBottom: 8 } }, modeRow,
     React.createElement("div", { style: { fontSize: 12.5, fontWeight: 800, color: "#1A1714" } }, "⚖ Dの割合 ― ①確定待ちor直上VAP と②EP①より〇円上 に何:何で分けるか"),
     React.createElement("div", { style: { fontSize: 10, color: "#78716C", marginTop: 3, lineHeight: 1.6 } },
       "対象＝確度Dの記録だけです（それより前の記録には②の決まりが無いため）。各記録で「①だけで入った想定損益」と「②だけで入った想定損益」（直上VAP②に指値・①が入った足から（①が終値で入ったときは次の足から）①を持っている間に届いたらその値で約定・①の約定値以下なら入らない・届かなければ0円）を出し、割合で混ぜて合計しました。"))
   : isF ? React.createElement("div", { key: "h", style: { marginBottom: 8 } }, modeRow,
-    React.createElement("div", { style: { fontSize: 12.5, fontWeight: 800, color: "#1A1714" } }, "⚖ Fの割合 ― ①基準ライン（α値）と②確定待ちor直上VAP に何:何で分けるか（株数を抑えたBの分割）"),
-    React.createElement("div", { style: { fontSize: 10, color: "#78716C", marginTop: 3, lineHeight: 1.6 } }, "対象＝確度Fの記録だけです。入り方はBと同じで、損益は各記録の株数のままの額です。"))
+    React.createElement("div", { style: { fontSize: 12.5, fontWeight: 800, color: "#1A1714" } }, "⚖ Fの割合 ― ①基準ライン（α値）と②確定待ちor直上VAP に何:何で分けるか（①の株数で決める・合計1000株）"),
+    React.createElement("div", { style: { fontSize: 10, color: "#78716C", marginTop: 3, lineHeight: 1.6 } }, "対象＝確度Fの記録だけです。入り方はBと同じで、合計はAと同じ1000株。記録の割合はEP①の株数で決まります（200株＝2:8）。ここで決める初期値は新しいFの記録のEP①の株数（割合×100株）になります。"))
   : React.createElement("div", { key: "h", style: { marginBottom: 8 } }, modeRow,
     React.createElement("div", { style: { fontSize: 12.5, fontWeight: 800, color: "#1A1714" } }, "⚖ Bの割合 ― ①基準ライン（α値）と②確定待ちor直上VAP に何:何で分けるか"),
     React.createElement("div", { style: { fontSize: 10, color: "#78716C", marginTop: 3, lineHeight: 1.6 } },
