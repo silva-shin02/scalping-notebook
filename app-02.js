@@ -4470,7 +4470,9 @@ function EntrySignalSection(_ref_es) {
           records.length > 0 && React.createElement("span", {
             style: { marginLeft: 8, fontSize: 11, color: "#888", fontWeight: 500 }
           }, "(" + records.length + "件)")
-        )
+        ),
+        React.createElement("div", { style: { flexBasis: "100%", height: 0 } }),   // 🎚 確度確認は見出しの下 2026-12-08
+        React.createElement(_KakudoGuideBtn, { data: data, save: save, small: true })
         // 📖 記録帳ボタンは撤去 2026-07-21（この位置＝見出し直下に本日の採用α値欄を新設・下記_ElDayAlphaPair）
       ),
       React.createElement("div", { style: { display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 5 } },
