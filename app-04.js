@@ -5139,7 +5139,7 @@ function _EpnCalcForm(_p) {
   var _nCe2Auto = (nCeTopPx !== "" && !isNaN(Number(nCeTopPx))) ? String(Math.round((Number(nCeTopPx) + 10) * 100) / 100) : (epV != null ? String(Math.round((epV + 20) * 100) / 100) : "");
   var nCe2Top = nCe2TopRaw != null ? nCe2TopRaw : _nCe2Auto;
   var nCe2Off = nCe2OffRaw != null ? nCe2OffRaw : String(_ce2OffDef(data));
-  var _nD2Off = nKakudo === "D" && (!nCeTopOn || nCe2UseOff);   // ②＝EP①の約定値＋〇円
+  var _nD2Off = nKakudo === "D" && nCe2UseOff;   // 2026-12-08 直上VAP①オフでも直上VAP②を選べる   // ②＝EP①の約定値＋〇円
   var _epnCutLine = (function() { var _ck = stock + "_" + date; var _cd = data.charts && data.charts[_ck]; return (_cd != null && _cd.cutLine != null) ? Number(_cd.cutLine) : 15; })();   // 予定損切りライン用の損切り値（水準線比・既定15）2026-07-18
   var _resetForm = function() {
     setEditId(null); setEditAt(null); setEditDone(false); setNMinBars(["1"]); setNTag(""); setNSelB(null); setNSelK(null); setNSelF([]);
@@ -5317,7 +5317,7 @@ function _EpnCalcForm(_p) {
     // 「推奨基本α」の灰色枠（シグナル別/銘柄全体のn付き内訳＋★採用）はユーザー指示で撤去 2026-08-07。
     // ⚠️表示だけの撤去＝推奨基本αの計算(_epnCascade/autoPick)も、それを既定値に使う採用α欄も無改修。_pickLine は未使用になるが保持（無害）。
     // 確度は基準ラインの上（記録フォームと同じ順）2026-11-25 ユーザー決定
-    React.createElement(_EpnKakudoBox, { kakudo: nKakudo, bRatio: nBRatio, ceTopPx: nCeTopPx, ce2TopPx: nCe2Top, ep: epFinal, lv: levelN, topFin: _nTopFin(nCeTopPx), top2Fin: _nTopFin(nCe2Top), ceTopOn: nCeTopOn, onCeTopOn: setNCeTopOn, ce2UseOff: nCe2UseOff, onCe2UseOff: setNCe2UseOff, ce2Off: nCe2Off, onCe2Off: setNCe2Off, def: _bRatioDef(data, nKakudo), data: data, save: save,
+    React.createElement(_EpnKakudoBox, { kakudo: nKakudo, bRatio: nBRatio, ceTopPx: nCeTopPx, ce2TopPx: nCe2Top, ep: epFinal, lv: levelN, topFin: _nTopFin(nCeTopPx), top2Fin: _nTopFin(nCe2Top), ceTopOn: nCeTopOn, onCeTopOn: function(v) { setNCeTopOn(v); if (!v) setNCe2UseOff(true); },   /* ①オフにしたら②は＋〇円が初期（従来どおり）・直上VAP②にも切り替えられる 2026-12-08 */ ce2UseOff: nCe2UseOff, onCe2UseOff: setNCe2UseOff, ce2Off: nCe2Off, onCe2Off: setNCe2Off, def: _bRatioDef(data, nKakudo), data: data, save: save,
       dShares: nDShares, dDef: nKakudo === "F" ? _fShDef(data) : _dSharesDef(data), onDShares: function(v) { setNDShares(v); if (nKakudo === "F") setNBRatio(_fRatioOfSh(v)); },   // 2026-12-07 F＝株数がEP①の株数（割合も連動）
       onKakudo: function(k) { if (_kdSplit(k) && k !== nKakudo) setNBRatio(_bRatioDef(data, k)); if (k === "F" && nKakudo !== "F") setNDShares(_fShDef(data)); if (k === "E" && nKakudo === "F") setNDShares(_dSharesDef(data)); setNKakudo(k); }, onBRatio: setNBRatio, onCeTopPx: setNCeTopPx, onCe2TopPx: setNCe2Top }),
     _lrow("基準ライン", React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 4 } },
@@ -5439,7 +5439,7 @@ var _EPN_KD_ONLY = ["A", "E", "B", "D", "C", "F"];   // EPナビは確度C（3�
 function _EpnKakudoBox(p) {
   var k = p.kakudo, c = k ? _KAKUDO_COL[k] : null;
   var _d2Off = k === "D" && p.ceTopOn === false;   // 2026-11-25 Dで直上VAP①オフ＝EP①は確定待ちだけ・②＝EP①の約定値＋〇円
-  var _d2Mode = _d2Off || (k === "D" && p.ce2UseOff === true);   // 2026-11-25b ②＝EP①の約定値＋〇円（直上VAP①オンでも選べる）
+  var _d2Mode = k === "D" && p.ce2UseOff === true;   // 2026-12-08 直上VAP①オフでも②を直上VAP②にできる（ユーザー指示）   // 2026-11-25b ②＝EP①の約定値＋〇円（直上VAP①オンでも選べる）
   var _ctp = (!_d2Off && p.ceTopPx !== "" && p.ceTopPx != null && !isNaN(Number(p.ceTopPx))) ? Number(p.ceTopPx) : null;
   var _off2 = (p.ce2Off !== "" && p.ce2Off != null && !isNaN(Number(p.ce2Off)) && Number(p.ce2Off) > 0) ? Number(p.ce2Off) : null;
   var _sbO = function(lbl, d) { return React.createElement("button", { type: "button", onClick: function() { if (p.onCe2Off) p.onCe2Off(String(Math.max(1, Math.round(((_off2 || 0) + d) * 10) / 10))); }, style: { padding: "0 5px", fontSize: 10, fontWeight: 800, lineHeight: 1.5, border: "1px solid #D8B4FE", background: "#fff", color: "#7E22CE", borderRadius: 4, cursor: "pointer" } }, lbl); };
@@ -5476,7 +5476,7 @@ function _EpnKakudoBox(p) {
         style: { width: 78, padding: "1px 4px", fontSize: 11, fontWeight: 700, color: "#155E75", border: "1px solid #67E8F9", borderRadius: 4, textAlign: "right", boxSizing: "border-box" } }),
       _d2Off ? null : _sb("▲", 1), _d2Off ? null : _sb("▼", -1),
       _f1 != null ? React.createElement("span", { style: { fontSize: 10, fontWeight: 800, color: _bad ? "#B91C1C" : "#0E7490" } }, "→ 最終EP" + (k === "D" ? "①" : "②") + " " + _f1 + "円" + (p.lv != null ? "（基準ライン" + (_f1 - p.lv >= 0 ? "+" : "") + (Math.round((_f1 - p.lv) * 100) / 100) + "）" : "") + (_bad ? "（EP以下）" : "")) : null) : null,
-    (k === "D" && !_d2Off) ? React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" } },
+    (k === "D") ? React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" } },
       React.createElement("span", { style: { color: "#7E22CE", fontWeight: 800 } }, "EP②の方式"),
       [[false, "直上VAP②"], [true, "EP①の約定値＋〇円"]].map(function(o) {
         var on = _d2Mode === o[0];
