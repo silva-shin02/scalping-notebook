@@ -11360,10 +11360,10 @@ function EntryRecordForm(_ref_erf) {
   // 2026-11-25 直上VAP①オフなら②＝EP①の約定値＋〇円（ce2Off）・オンなら直上VAP②（ユーザー指示）。既存の記録で直上VAP①オフ＋直上VAP②保存済みは、直上VAP①を触るまでそのまま（_fCe2Keep）。
   var _useStateCE2K = useState(isEdit && _ce2IsTop(initSig) && initSig.ceTopPx == null), _fCe2Keep = _useStateCE2K[0], _setFCe2Keep = _useStateCE2K[1];
   var _ce2TopOnRef = useRef(fCeTopOn);
-  useEffect(function() { if (_ce2TopOnRef.current !== fCeTopOn) { _ce2TopOnRef.current = fCeTopOn; if (_fCe2Keep) _setFCe2Keep(false); } }, [fCeTopOn]);
+  useEffect(function() { if (_ce2TopOnRef.current !== fCeTopOn) { _ce2TopOnRef.current = fCeTopOn; if (_fCe2Keep) _setFCe2Keep(false); if (!fCeTopOn && fKakudo === "D") setFCe2UseOff(true); } }, [fCeTopOn]);   // ①オフにしたら②は＋〇円が初期（従来どおり）2026-12-08
   // 2026-11-25b 直上VAP①オンでも②を「EP①の約定値＋〇円」にできる（ユーザー指示・EP②の見出しの2択）。新規は直上VAP②（v754 ユーザー指示）・既存は保存どおり（直上VAP②が保存済みなら直上VAP②）。
-  var _useStateCE2U = useState(!!(isEdit && !_ce2IsTop(initSig) && _ce2OffOf(initSig) != null)), fCe2UseOff = _useStateCE2U[0], setFCe2UseOff = _useStateCE2U[1];
-  var _fCe2CanTop = fKakudo === "D" && !_fCloseSig && (fCeTopOn || _fCe2Keep);   // 直上VAP②を選べるとき（このときだけ2択を出す）
+  var _useStateCE2U = useState(!!(isEdit && !_ce2IsTop(initSig) && (_ce2OffOf(initSig) != null || initSig.ceTopPx == null))), fCe2UseOff = _useStateCE2U[0], setFCe2UseOff = _useStateCE2U[1];
+  var _fCe2CanTop = fKakudo === "D" && !_fCloseSig;   // 2026-12-08 直上VAP①オフでも②を直上VAP②にできる（ユーザー指示）＝2択はいつも出す   // 直上VAP②を選べるとき（このときだけ2択を出す）
   var _fCe2Top = _fCe2CanTop && !fCe2UseOff;   // 2026-11-24b Dの②は直上VAP②だけ（ユーザー指示「Dは分割・EP①＝確定待ちor直上VAP①・EP②＝直上VAP②」・＋〇円方式と切替は廃止＝fCe2Mode は使わない）
   var _fCe2TopOk = fCe2TopPx !== "" && !isNaN(Number(fCe2TopPx)) && Number(fCe2TopPx) > 0;
   var _fCe2OffOk = _fCe2Top ? _fCe2TopOk : _fCe2OffOk0;   // ②が入力済みか（方式ごと）
