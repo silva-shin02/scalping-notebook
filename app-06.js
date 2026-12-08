@@ -10747,7 +10747,7 @@ function EntryLogViewBody(_ref_elv2, legacy, setLegacy) {
           else if (isEnt) entered++;
           // 2026-08-18 「理由なし」は _snSkipHasReason（app-05）で判定＝選択肢(skipReasons)だけの記録を理由なしに数えない。
           else if (String(r.date || "") < _EL_MISS_ANA_SINCE) { }   // 2026-11-29 見逃し（旧 見送り）は12/1以降の記録だけ数える
-          else if (s.missed === true) { if (_epReachedAt(s, _aa.alpha)) { mis++; if (!_snSkipHasReason(s)) misNoMemo++; } else misMiss++; }
+          else if (s.missed === true) { if (_epReachedAt(s, _aa.alpha)) { mis++; } else misMiss++; }
           else if (_epReachedAt(s, _aa.alpha)) { skip++; if (!_snSkipHasReason(s)) skipNoMemo++; }
           // 2026-08-12 見送りを「未達を除く見送り(skip)」と「未達(skipMiss)」に分ける。フォームの既定が見送りなので、
           //   EPに届かなかった記録も他の状態を選ばなければ全部ここに落ちてくる＝混ぜると「入れたのに入らなかった」判断の件数が読めない。

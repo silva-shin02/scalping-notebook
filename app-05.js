@@ -11256,7 +11256,7 @@ function EntryRecordForm(_ref_erf) {
   var _uMissed = useState(initSig.missed === true), fMissed = _uMissed[0], setFMissed = _uMissed[1];   // 見逃し（気づかなかった）2026-11-29e
   var _uEntPk = useState(!!isEdit), fEntPicked = _uEntPk[0], setFEntPicked = _uEntPk[1];   // 新規は実エントリーの選択が必須 2026-11-29e
   var _fMw = (fMissed && !_fSelOutCand) ? "見逃し" : "見送り";
-  var _skipMemoReq = !isEdit && !_indDataOnlyCand && !_fSelOutCand && _fEpIdxLive >= 0 && !_fXSkipLive;   // 2026-12-02c 選定外は「選定外のためEできず」＝理由は要らない（ユーザー決定）
+  var _skipMemoReq = !isEdit && !_indDataOnlyCand && !_fSelOutCand && _fEpIdxLive >= 0 && !_fXSkipLive && !(fMissed === true);   // 2026-12-08 見逃しは理由欄なし（理由は見逃し以外にない・ユーザー指示）   // 2026-12-02c 選定外は「選定外のためEできず」＝理由は要らない（ユーザー決定）
   // 必須でないとき、なぜ任意なのかを画面に出すためのラベル（編集時は理由を出さない＝既存記録では常に任意なので説明不要）。
   // 未達(_fEpIdxLive<0)と×宣言は排他（未達ならjudgeは"miss"）なので、この順に並べても競合しない。
   var _skipOptReason = (_skipMemoReq || isEdit) ? null : ((_indDataOnlyCand || _fSelOutCand) ? "選定外" : (_fEpIdxLive < 0 ? "未達" : (_fXSkipLive ? "×宣言" : null)));
@@ -13897,9 +13897,20 @@ function EntryRecordForm(_ref_erf) {
         React.createElement("label", { title: "判断を保留して、あとで見直したい記録の印（合計の扱いは上の4択で決まる）", style: { display: "inline-flex", alignItems: "center", gap: 3, fontSize: 11.5, fontWeight: 800, color: "#DB2777", cursor: "pointer", whiteSpace: "nowrap", padding: "2px 6px" } },
           "要審議", React.createElement("input", { type: "checkbox", checked: fReview === true, onChange: function() { setFReview(!fReview); }, style: { margin: "0 0 0 2px", cursor: "pointer" } })),   // 要審議はチェック欄 2026-11-29f
         !fEntered ? _fKikiChip("miss") : null),   // 🛡 危機一髪（スルー／見逃し）実エントリーの選択肢の真下 2026-11-29c
+      fReview ? React.createElement(React.Fragment, null,   // 要審議の理由の選択肢はチェック欄の真下 2026-12-08（ユーザー指示）
+        React.createElement("div", { style: SH_ }, "要審議の理由",
+          !isEdit ? React.createElement("span", { style: { color: "#DC2626", fontWeight: 800, marginLeft: 5, fontSize: 10 } }, "必須") : null,
+          React.createElement("span", { style: { color: "#6B7280", fontWeight: 600, marginLeft: 6, fontSize: 10 } }, "複数選択できます")),
+        React.createElement(_SnReasonPicker, { data: data, save: save, masterKey: "reviewReasons", defaults: _DEF_REVIEW_REASONS, sigKey: "reviewReasons", noun: "要審議の理由",
+          value: fReviewReasons, onChange: function(l) { setFReviewReasons(l); } }),
+        // 理由詳細（signal.reviewMemo）の入力欄は撤去 2026-12-08（ユーザー指示）＝保存済みの文章は消さずに残す（一覧の表示もそのまま）。
+        React.createElement("div", { style: { marginBottom: 8, fontSize: 11, fontWeight: 600, color: "#9D174D", background: "#FDF2F8", border: "1px solid #FBCFE8", borderRadius: 6, padding: "6px 9px" } },
+          fThru ? "要審議（スルーと併用）＝スルーも選んでいるので、合計損益・データ分析には算入されません（スルー優先・一覧は灰色＋「審」）。"
+            : (fEntered ? "要審議（ありと併用）＝実際に入った記録で、判断をあとで見直したい印。合計の扱いはエントリーと同じです。" : "要審議＝判断を保留する記録の印。合計の扱いは上の選択（見逃し／見送り＝仮想損益で算入）どおりです。"))
+      ) : null,
       // 見送りの理由（2026-08-12）: 見送り＝あり/スルー/要審議のどれでもない既定状態のときだけ出す。
       // 必須は_skipMemoReq（新規かつ選定外でない）のときだけ＝編集と、日替わり銘柄の選定外は任意。
-      (_fSkipOn && !_fSelOutCand) ? React.createElement(React.Fragment, null,   // 選定外のためEできず は理由欄を出さない 2026-12-02c
+      (_fSkipOn && !_fSelOutCand && !(fMissed === true)) ? React.createElement(React.Fragment, null,   // 見逃しは理由欄を出さない 2026-12-08 ／ 選定外のためEできず は理由欄を出さない 2026-12-02c
         // 2026-11-29c 説明の文（見送り＝合計・分析に算入…）は撤去（ユーザー指示）
         React.createElement("div", { style: SH_ }, _fMw + "の理由",
           _skipMemoReq ? React.createElement("span", { style: { color: "#DC2626", fontWeight: 800, marginLeft: 5, fontSize: 10 } }, "必須")
@@ -14102,29 +14113,6 @@ function EntryRecordForm(_ref_erf) {
           autoResize: true,
           value: fThruMemo,
           onChange: function(v) { setFThruMemo(v); },
-          placeholder: "選択肢だけで足りないときに書く",
-          rows: 2,
-          style: Object.assign({}, I, { fontFamily: "inherit", resize: "none", overflow: "hidden", minHeight: 56, marginBottom: 8 })
-        })
-      ) : null,
-      fReview ? React.createElement(React.Fragment, null,
-        React.createElement("div", { style: { marginBottom: 8, fontSize: 11, fontWeight: 600, color: "#9D174D", background: "#FDF2F8", border: "1px solid #FBCFE8", borderRadius: 6, padding: "6px 9px" } },
-          fThru ? "要審議（スルーと併用）＝スルーも選んでいるので、合計損益・データ分析には算入されません（スルー優先・一覧は灰色＋「審」）。"
-            : (fEntered ? "要審議（ありと併用）＝実際に入った記録で、判断をあとで見直したい印。合計の扱いはエントリーと同じです。" : "要審議＝判断を保留する記録の印。合計の扱いは上の選択（見逃し／見送り＝仮想損益で算入）どおりです。")),
-        React.createElement("div", { style: SH_ }, "要審議の理由",
-          !isEdit ? React.createElement("span", { style: { color: "#DC2626", fontWeight: 800, marginLeft: 5, fontSize: 10 } }, "必須") : null,
-          React.createElement("span", { style: { color: "#6B7280", fontWeight: 600, marginLeft: 6, fontSize: 10 } }, "複数選択できます")),
-        React.createElement(_SnReasonPicker, { data: data, save: save, masterKey: "reviewReasons", defaults: _DEF_REVIEW_REASONS, sigKey: "reviewReasons", noun: "要審議の理由",
-          value: fReviewReasons, onChange: function(l) { setFReviewReasons(l); } }),
-        // 理由詳細（文章・任意）2026-11-04 ユーザー指示「要審議も見送りの理由と同様にテキスト欄を」＝見送りの理由詳細と同じ部品。
-        //   保存先は旧・根拠メモと同じ signal.reviewMemo（2026-10-17に入力欄だけ廃止していたものを復活）＝過去記録の文章はそのまま欄に入って編集できる。
-        React.createElement("div", { style: SH_ }, "理由詳細",
-          React.createElement("span", { style: { color: "#6B7280", fontWeight: 700, marginLeft: 5, fontSize: 10 } }, "任意")),
-        React.createElement(FastInput, {
-          multiline: true,
-          autoResize: true,
-          value: fReviewMemo,
-          onChange: function(v) { setFReviewMemo(v); },
           placeholder: "選択肢だけで足りないときに書く",
           rows: 2,
           style: Object.assign({}, I, { fontFamily: "inherit", resize: "none", overflow: "hidden", minHeight: 56, marginBottom: 8 })
@@ -14500,7 +14488,7 @@ function EntryLogCard(_ref_elc) {
         //   ここで赤字を出すと「埋めなければいけない記録」の目印として使えなくなる（未達は毎日出るので赤だらけになる）。理由が書いてあれば未達でも表示する。
         // 2026-08-18 2段構成化: ①選択肢(skipReasons[])をバッジで、②詳細(skipMemo)を従来どおり本文で出す。
         //   「未記入」の判定は _snSkipHasReason（選択肢と詳細のどちらかがあれば理由あり）＝選択肢だけの記録を赤字にしない。
-        _snIsSkipRec(s, item) ? (_snSkipHasReason(s)
+        (_snIsSkipRec(s, item) && (s.missed !== true || _snSkipHasReason(s))) ? (_snSkipHasReason(s)
           ? React.createElement("div", { style: { paddingLeft: 6, borderLeft: "2px solid #93C5FD", display: "flex", flexDirection: "column", gap: 2 } },
               (Array.isArray(s.skipReasons) && s.skipReasons.filter(Boolean).length) ? React.createElement("div", { style: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 3 } },
                 React.createElement("span", { style: { fontSize: 11, color: "#2563EB", fontWeight: 700, marginRight: 1 } }, "見送り理由"),
