@@ -11290,8 +11290,8 @@ function EntryRecordForm(_ref_erf) {
   // 確度C（3分割・保存値 G）の②直上VAP①・③直上VAP②（株価）2026-12-08。null＝まだ触っていない＝自動（②＝最終EP①＋10円・③＝②＋10円・ユーザー指示）。保存済みの値はそのまま。
   var _uG2 = useState(initSig.g2Px != null ? String(initSig.g2Px) : null), fG2Raw = _uG2[0], setFG2Px = _uG2[1];
   var _uG3 = useState(initSig.g3Px != null ? String(initSig.g3Px) : null), fG3Raw = _uG3[0], setFG3Px = _uG3[1];
-  var _gEp1 = (fLevelPrice !== "" && fLevelPrice != null && !isNaN(Number(fLevelPrice)) && !isNaN(_fAlpha)) ? Math.round((Number(fLevelPrice) + _fAlpha) * 100) / 100 : null;
-  var fG2Px = fG2Raw != null ? fG2Raw : (_gEp1 != null ? String(Math.round((_gEp1 + 10) * 100) / 100) : "");
+  var _gLv0 = (fLevelPrice !== "" && fLevelPrice != null && !isNaN(Number(fLevelPrice))) ? Number(fLevelPrice) : null;
+  var fG2Px = fG2Raw != null ? fG2Raw : (_gLv0 != null ? String(Math.round((_gLv0 + 10) * 100) / 100) : "");
   var fG3Px = fG3Raw != null ? fG3Raw : ((fG2Px !== "" && !isNaN(Number(fG2Px))) ? String(Math.round((Number(fG2Px) + 10) * 100) / 100) : "");
   var _gStep = function(cur, set, d) { var b0 = parseFloat(cur) || 0; set(String(Math.max(0, Math.round((b0 + d) * 100) / 100))); };
   var _gNum = function(v) { return (fKakudo === "G" && v !== "" && v != null && !isNaN(Number(v))) ? Number(v) : null; };
@@ -13747,7 +13747,7 @@ function EntryRecordForm(_ref_erf) {
                   React.createElement("div", { style: _rowS },
                     React.createElement("span", { style: { fontWeight: 700, color: "#78716C" } }, "割合"),
                     React.createElement("span", { style: { fontWeight: 800, color: cG.fg, fontVariantNumeric: "tabular-nums" } }, "①200株：②300株：③500株（2:3:5・合計1000株）"),
-                    React.createElement("span", { style: { fontSize: 10, color: "#78716C" } }, "②③は指値だけ・①が入った足と次の足だけ待つ・初期値は最終EP①から+10円ずつ・同値は約定に数えない（実エントリー「あり」で同値約定した記録だけ約定）・VAP補正は直上VAPと同じ・入らなければ0円")),
+                    React.createElement("span", { style: { fontSize: 10, color: "#78716C" } }, "②③は指値だけ・①が入った足と次の足だけ待つ・初期値は基準ラインから+10円ずつ・同値は約定に数えない（実エントリー「あり」で同値約定した記録だけ約定）・VAP補正は直上VAPと同じ・入らなければ0円")),
                   React.createElement("div", { style: { borderTop: "1px dashed " + cG.bd, alignSelf: "stretch", width: "100%", height: 0 } }),
                   React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 5 } },
                     React.createElement("div", { style: _rowS }, React.createElement("span", { style: { fontWeight: 800, color: cG.fg } }, "EP①（基準ライン・指値）"), React.createElement("span", { style: { color: "#78716C", fontWeight: 700 } }, "200株")),
