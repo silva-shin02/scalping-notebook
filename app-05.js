@@ -12377,7 +12377,25 @@ function EntryRecordForm(_ref_erf) {
           };
           return React.createElement("div", { key: "det_" + _dt, style: { margin: "0 0 6px 12px", padding: "7px 9px", borderLeft: "2px solid #FDBA74", background: "#FFFBF5" } },
             React.createElement("div", { style: { fontSize: 11, color: "#9A3412", fontWeight: 700, marginBottom: 5 } }, "└ " + _dt + " の詳細（" + _elSigSecs(data, _dt).filter(function(x) { return x.req; }).map(function(x) { return x.num; }).join("") + "は必須）",
-              React.createElement("span", { style: { fontSize: 9, color: "#C4B5A4", fontWeight: 600, marginLeft: 6 } }, "チップをドラッグで並び替え（同セクション内）")),
+              React.createElement("span", { style: { fontSize: 9, color: "#C4B5A4", fontWeight: 600, marginLeft: 6 } }, "チップをドラッグで並び替え（同セクション内）"),
+              // ①基準ラインのオンオフ 2026-12-08（ユーザー指示「シグナルによって基準ラインは不要・トグルで」）＝custom.sigSecLabels[シグナル].bHide。過去記録の値は残す。
+              //   ①が起点のシグナル（bName）・詳細なし（detHide）には出さない。
+              (function() {
+                var _so = ((data && data.custom && data.custom.sigSecLabels) || {})[_dt] || {};
+                if (_so.bName || _so.detHide) return null;
+                var _on = !_so.bHide;
+                return React.createElement("button", { type: "button", title: "このシグナルで①基準ラインの欄を出すか（全記録共通・保存済みの値は消えません）",
+                  onClick: function() { save(function(prev) {
+                    var _c = Object.assign({}, prev.custom || {}); var _m = Object.assign({}, _c.sigSecLabels || {});
+                    var _o = Object.assign({}, _m[_dt] || {}); if (_on) _o.bHide = true; else delete _o.bHide;
+                    _m[_dt] = _o; _c.sigSecLabels = _m; return Object.assign({}, prev, { custom: _c }); }); },
+                  style: { marginLeft: 8, display: "inline-flex", alignItems: "center", gap: 4, fontSize: 10, fontWeight: 700, cursor: "pointer", padding: "1px 7px", borderRadius: 10,
+                    border: "1px solid " + (_on ? "#FDBA74" : "#D1D5DB"), background: _on ? "#FFF7ED" : "#F3F4F6", color: _on ? "#9A3412" : "#6B7280" } },
+                  "基準ライン",
+                  React.createElement("span", { style: { position: "relative", display: "inline-block", width: 22, height: 12, borderRadius: 6, background: _on ? "#F97316" : "#D1D5DB" } },
+                    React.createElement("span", { style: { position: "absolute", top: 1, left: _on ? 11 : 1, width: 10, height: 10, borderRadius: 5, background: "#fff" } })),
+                  _on ? "あり" : "なし");
+              })()),
             (function() {
             // 📈 2026-11-05 分足のタブをやめて「1分足」「5分足」のパネルを両方とも最初から出す（ユーザー決定）。1・5分共通の欄（基準ライン）は上。
             //   各パネル＝CA の足から描くミニチャート＋右に縦の並び（上＝水準線/基準ライン、下＝起点）＋起点のチップと「起点の足の時刻」（無しなら株価）＋通過ライン（自動／✎手で直す）。

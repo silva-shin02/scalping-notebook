@@ -1825,6 +1825,14 @@ function migrateData(d) {
       d.custom.sigSecLabels = _sslK; d._migBHideKfu1125 = true;
     } catch(e) { console.warn("[migrateData] bHideKfu1125 error:", e); }
   }
+  // 【一回性 _migBHide9ema1208・2026-12-08】9EMA-OS（仮シグナル）も①基準ライン不要（ユーザー指示）＝sigSecLabels[9EMA-OS].bHide。過去記録の値は残す。以後は記録フォームの詳細の見出しのトグルで切り替え。
+  if (!d._migBHide9ema1208) {
+    try {
+      var _sslE9 = Object.assign({}, d.custom.sigSecLabels || {});
+      _sslE9["9EMA-OS"] = Object.assign({}, _sslE9["9EMA-OS"] || {}, { bHide: true });
+      d.custom.sigSecLabels = _sslE9; d._migBHide9ema1208 = true;
+    } catch(e) { console.warn("[migrateData] bHide9ema1208 error:", e); }
+  }
   // 【一回性 _migBHide1102・2026-11-02】大RN→大RN（仮シグナル）も①基準ライン不要（ユーザー指示）＝sigSecLabels[大RN→大RN].bHide。過去記録の値は残す。
   if (!d._migBHide1102) {
     try {
