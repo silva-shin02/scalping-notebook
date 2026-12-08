@@ -5434,6 +5434,7 @@ function _EpnCalcForm(_p) {
     React.createElement("button", { type: "button", onClick: doSave, disabled: epV == null,
       style: { width: "100%", padding: "7px 0", fontSize: 12, fontWeight: 800, background: epV != null ? (editId ? "#B45309" : "#1D4ED8") : "#E2E8F0", color: epV != null ? "#fff" : "#94A3B8", border: "none", borderRadius: 6, cursor: epV != null ? "pointer" : "default", minHeight: IS_TOUCH ? 38 : 28 } }, editId ? "💾 更新保存" : "💾 保存（早見に追加）"), _spModal);
 }
+var _EPN_KD_ONLY = ["A", "E", "B", "D", "C", "F"];   // EPナビは確度C（3分割・保存値 G）未対応 2026-12-08
 // ===== エントリー確度（EPナビ）2026-11-20：計算フォームの選択欄（_EpnKakudoBox）と早見カードの表示・切替（_EpnKakudoCard）。部品・規約は app-05 _KAKUDO 系。
 function _EpnKakudoBox(p) {
   var k = p.kakudo, c = k ? _KAKUDO_COL[k] : null;
@@ -5454,7 +5455,7 @@ function _EpnKakudoBox(p) {
   return React.createElement("div", { style: { margin: "0 0 6px", padding: "6px 7px", border: "1px solid " + (c ? c.bd : "#E7E5E4"), background: c ? c.bg : "#FAFAF9", borderRadius: 6, display: "flex", flexDirection: "column", gap: 5, fontSize: 10.5 } },
     React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" } },
       React.createElement("span", { style: { fontWeight: 800, color: "#44403C" } }, "エントリー確度"),
-      React.createElement(_KakudoSeg, { value: k, onChange: p.onKakudo, small: true }),
+      React.createElement(_KakudoSeg, { value: k, onChange: p.onKakudo, small: true, only: _EPN_KD_ONLY }),
       k ? null : React.createElement("span", { style: { fontSize: 9.5, color: "#A8A29E" } }, "未選択")),
     k === "A" ? React.createElement("div", { style: { color: c.fg, fontWeight: 700 } }, "全株 EP " + (p.ep != null ? p.ep + "円" : "—") + " で入る") : null,
     _kdShares(k) ? React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 3 } },
@@ -5534,7 +5535,7 @@ function _EpnKakudoCard(p) {
   return React.createElement("div", { style: { marginTop: 2, display: "flex", flexDirection: "column", gap: 1, fontSize: 10.5, lineHeight: 1.35, opacity: p.done ? 0.6 : 1 } },
     React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" } },
       React.createElement("span", { style: { fontSize: 9.5, fontWeight: 800, color: "#78716C" } }, "確度"),
-      React.createElement(_KakudoSeg, { value: k, small: true, onChange: function(nk) { var patch = { kakudo: nk === k ? null : nk }; if (nk === "B" && k !== "B") patch.bRatio = p.def; if (nk === "D" && k !== "D") patch.bRatio = (p.dRDef != null ? p.dRDef : 50); if (nk === "F" && k !== "F") patch.bRatio = (p.fRDef != null ? p.fRDef : 50); if (_kdShares(nk) && e.dShares == null) patch.dShares = p.dDef || 200; if (nk === "F" && k !== "F") patch.dShares = Math.max(100, Math.min(1000, (p.fRDef != null ? p.fRDef : 50) * 10)); p.onSet(patch); } }),
+      React.createElement(_KakudoSeg, { value: k, small: true, only: _EPN_KD_ONLY, onChange: function(nk) { var patch = { kakudo: nk === k ? null : nk }; if (nk === "B" && k !== "B") patch.bRatio = p.def; if (nk === "D" && k !== "D") patch.bRatio = (p.dRDef != null ? p.dRDef : 50); if (nk === "F" && k !== "F") patch.bRatio = (p.fRDef != null ? p.fRDef : 50); if (_kdShares(nk) && e.dShares == null) patch.dShares = p.dDef || 200; if (nk === "F" && k !== "F") patch.dShares = Math.max(100, Math.min(1000, (p.fRDef != null ? p.fRDef : 50) * 10)); p.onSet(patch); } }),
       (_kdSplit(k) && k !== "F") ? React.createElement(_BRatioCtl, { value: w, small: true, kd: k, onChange: function(v) { p.onSet({ bRatio: v }); } }) : null,
       k === "F" ? React.createElement(_DSharesCtl, { value: _dSharesOf(e), small: true, lbl: "EP①", max: 1000, kd: "F", onChange: function(v) { p.onSet({ dShares: v, bRatio: _fRatioOfSh(v) }); } }) : _kdShares(k) ? React.createElement(_DSharesCtl, { value: _dSharesOf(e), small: true, onChange: function(v) { p.onSet({ dShares: v }); } }) : null),
     rows);
