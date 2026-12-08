@@ -7358,7 +7358,7 @@ function _elTriDef(s, alpha) {
     var a = _gRel(s, px), L = { s: null, a: a, w: _G_W[i + 1], px: (px == null || px === "") ? null : Number(px), le1: false };
     if (a != null && ok1) {
       if (!(a > Number(r1.px))) L.le1 = true;
-      else L.s = Object.assign({}, s, { ceOn: undefined, _epFrom: r1.epIdx, _epHold0: r1.epIdx, _epToX: r1.epIdx + 2, _splitPart: 2 + i });
+      else L.s = Object.assign({}, s, { ceOn: undefined, _epFrom: r1.epIdx, _epHold0: r1.epIdx, _epToX: r1.epIdx + 2, _splitPart: 2 + i, _eqOwn2: A === _epOwnAlpha(s) });   // 同値は「あり」で同値約定した記録だけ約定（①と同じ）2026-12-08
     }
     legs.push(L);
   });
@@ -11287,8 +11287,13 @@ function EntryRecordForm(_ref_erf) {
     if ((k === "B" || k === "C" || k === "D" || k === "F") && !_was) setFCeTopOn(true);   // 2026-11-20z5 B・Cに切り替えたら直上VAPは初期オン（既存記録を開いてBにしたときもオフにならない・ユーザー指摘）
   };
   var _useStateDS = useState(initSig.dShares != null ? _dSharesOf(initSig) : _dSharesDef(data)), fDShares = _useStateDS[0], setFDShares = _useStateDS[1];   // Dの株数（初期値＝設定 custom.dSharesDef）2026-11-20z
-  var _uG2 = useState(initSig.g2Px != null ? String(initSig.g2Px) : ""), fG2Px = _uG2[0], setFG2Px = _uG2[1];   // 確度C（3分割・保存値 G）の②直上VAP①（株価）2026-12-08
-  var _uG3 = useState(initSig.g3Px != null ? String(initSig.g3Px) : ""), fG3Px = _uG3[0], setFG3Px = _uG3[1];   // ③直上VAP②（株価）
+  // 確度C（3分割・保存値 G）の②直上VAP①・③直上VAP②（株価）2026-12-08。null＝まだ触っていない＝自動（②＝最終EP①＋10円・③＝②＋10円・ユーザー指示）。保存済みの値はそのまま。
+  var _uG2 = useState(initSig.g2Px != null ? String(initSig.g2Px) : null), fG2Raw = _uG2[0], setFG2Px = _uG2[1];
+  var _uG3 = useState(initSig.g3Px != null ? String(initSig.g3Px) : null), fG3Raw = _uG3[0], setFG3Px = _uG3[1];
+  var _gEp1 = (fLevelPrice !== "" && fLevelPrice != null && !isNaN(Number(fLevelPrice)) && !isNaN(_fAlpha)) ? Math.round((Number(fLevelPrice) + _fAlpha) * 100) / 100 : null;
+  var fG2Px = fG2Raw != null ? fG2Raw : (_gEp1 != null ? String(Math.round((_gEp1 + 10) * 100) / 100) : "");
+  var fG3Px = fG3Raw != null ? fG3Raw : ((fG2Px !== "" && !isNaN(Number(fG2Px))) ? String(Math.round((Number(fG2Px) + 10) * 100) / 100) : "");
+  var _gStep = function(cur, set, d) { var b0 = parseFloat(cur) || 0; set(String(Math.max(0, Math.round((b0 + d) * 100) / 100))); };
   var _gNum = function(v) { return (fKakudo === "G" && v !== "" && v != null && !isNaN(Number(v))) ? Number(v) : null; };
   var _fBR = fKakudo === "F" ? _fRatioOfSh(_dSharesClamp(fDShares)) : fBRatio;   // 2026-12-07 F の割合＝EP①の株数÷1000（合計はAと同じ1000株）
   var _useStateCER = useState(Array.isArray(initSig.ceReasons) ? initSig.ceReasons.slice() : []),   // 確定待ちの理由（選択肢）2026-10-19
@@ -13713,8 +13718,17 @@ function EntryRecordForm(_ref_erf) {
               (_kdOpen && !_fCloseSig) ? _common : null,   // 2026-11-20l 基準ラインはVAP値のすぐ上へ（Bはオレンジの箱のEP①の中）・VAP欄があるときの右の最終EPは撤去（ユーザー指示）
               !_kdOpen ? null : fKakudo === "G" ? (function() {   // 確度C（3分割・保存値 G）2026-12-08：①基準ライン＋②直上VAP①＋③直上VAP②（2:3:5・②③は①の足と次の足だけ指値）
                 var cG = _KAKUDO_COL.G, T = (_fVSig && !isNaN(_fAlpha)) ? _elTriDef(_fVSig, _fAlpha) : null, _lvN = parseFloat(fLevelPrice);
-                var _pxIn = function(v, set, ph) { return React.createElement("input", { type: "number", inputMode: "decimal", value: v, placeholder: ph, onChange: function(e) { set(e.target.value); },
-                  style: { width: 90, padding: "3px 6px", fontSize: 13, fontWeight: 700, border: "1px solid " + cG.bd, borderRadius: 5, fontVariantNumeric: "tabular-nums" } }); };
+                var _pxIn = function(v, set, ph, lbl) {   // 直上VAP②（確度B−）と同じ入力の形（枠・▲▼・＝基準ライン+〇）2026-12-08
+                  var _lvG = parseFloat(fLevelPrice), _d = (v !== "" && !isNaN(Number(v)) && !isNaN(_lvG)) ? Math.round((Number(v) - _lvG) * 100) / 100 : null;
+                  return React.createElement("span", { style: { display: "inline-flex", alignItems: "center", gap: 4, padding: "3px 8px", border: "1px solid " + cG.bd, borderRadius: 6, background: "#fff", fontSize: 11, flexWrap: "wrap" } },
+                    React.createElement("span", { style: { color: cG.fg, fontWeight: 700 } }, lbl),
+                    React.createElement("div", { style: { display: "flex", alignItems: "stretch", border: "1px solid " + cG.bd, borderRadius: 4, overflow: "hidden" } },
+                      React.createElement("input", { type: "text", inputMode: "decimal", value: v, placeholder: ph, onChange: function(e) { set(_toHankakuDecimal(e.target.value)); },
+                        style: { padding: "2px 5px", fontSize: 12, fontWeight: 700, color: cG.fg, border: "none", outline: "none", background: "#fff", width: 70, textAlign: "right", boxSizing: "border-box" } }),
+                      _stepBtn(function() { _gStep(v, set, 1); }, function() { _gStep(v, set, -1); })),
+                    React.createElement("span", { style: { color: "#94A3B8" } }, "円"),
+                    _d != null ? React.createElement("span", { style: { fontSize: 10, fontWeight: 700, color: "#64748B" } }, "＝基準ライン" + (_d >= 0 ? "+" : "") + _d) : null);
+                };
                 var _legRow = function(n, nm, sh, v, set) {
                   var L = T ? T.legs[n] : null, rel = (v !== "" && !isNaN(Number(v))) ? _gRel(_fVSig, v) : null, res = null;
                   if (L && L.s) { var rr = _epResolve(L.s, L.a); res = (rr && rr.epIdx >= 0 && rr.judge === "ok") ? "OS" + (rr.epIdx + 1) + "で約定" : "届かず（入らず0円）"; }
@@ -13722,18 +13736,18 @@ function EntryRecordForm(_ref_erf) {
                   else if (T && !T.ok1 && rel != null) res = "①が入らないので入らず";
                   return React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 4 } },
                     React.createElement("div", { style: _rowS }, React.createElement("span", { style: { fontWeight: 800, color: cG.fg } }, nm), React.createElement("span", { style: { color: "#78716C", fontWeight: 700 } }, sh + "株"),
-                      _pxIn(v, set, "株価"), React.createElement("span", { style: { fontSize: 11, color: "#94A3B8" } }, "円"),
+                      _pxIn(v, set, "株価", n === 1 ? "直上VAP①" : "直上VAP②"),
                       !isEdit && v === "" ? React.createElement("span", { style: { fontSize: 10, color: "#DC2626", fontWeight: 800 } }, "必須") : null),
                     rel != null && !isNaN(_lvN) ? React.createElement("div", { style: _rowS },
                       React.createElement("span", { style: { fontSize: 11.5, fontWeight: 800, color: "#1E3A8A" } }, "→ 最終EP" + ["", "②", "③"][n] + " " + (Math.round((_lvN + rel) * 100) / 100) + "円"),
-                      React.createElement("span", { style: { fontSize: 10.5, color: "#78716C" } }, "基準ライン" + (rel >= 0 ? "+" : "") + rel + "円"),
+                      React.createElement("span", { style: { fontSize: 10.5, color: "#78716C" } }, "基準ライン" + (rel >= 0 ? "+" : "") + rel + "円" + ((v !== "" && Math.round((Number(v) - _lvN) * 100) / 100 !== rel) ? "（VAP補正後）" : "")),
                       res ? React.createElement("span", { style: { fontSize: 10.5, fontWeight: 700, color: /約定/.test(res) ? cG.fg : "#B91C1C" } }, res) : null) : null);
                 };
                 return React.createElement("div", { style: _boxS(cG.bd, cG.bg) },
                   React.createElement("div", { style: _rowS },
                     React.createElement("span", { style: { fontWeight: 700, color: "#78716C" } }, "割合"),
                     React.createElement("span", { style: { fontWeight: 800, color: cG.fg, fontVariantNumeric: "tabular-nums" } }, "①200株：②300株：③500株（2:3:5・合計1000株）"),
-                    React.createElement("span", { style: { fontSize: 10, color: "#78716C" } }, "②③は指値だけ・①が入った足と次の足だけ待つ・同値は約定に数えない・入らなければ0円")),
+                    React.createElement("span", { style: { fontSize: 10, color: "#78716C" } }, "②③は指値だけ・①が入った足と次の足だけ待つ・初期値は最終EP①から+10円ずつ・同値は約定に数えない（実エントリー「あり」で同値約定した記録だけ約定）・VAP補正は直上VAPと同じ・入らなければ0円")),
                   React.createElement("div", { style: { borderTop: "1px dashed " + cG.bd, alignSelf: "stretch", width: "100%", height: 0 } }),
                   React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 5 } },
                     React.createElement("div", { style: _rowS }, React.createElement("span", { style: { fontWeight: 800, color: cG.fg } }, "EP①（基準ライン・指値）"), React.createElement("span", { style: { color: "#78716C", fontWeight: 700 } }, "200株")),
