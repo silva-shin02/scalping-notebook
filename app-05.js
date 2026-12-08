@@ -4945,8 +4945,15 @@ function _elNextTopRow(s, alpha, cutLine, caRel) {
 //   終値で入る（今の決まり）＝その足の終値で約定。
 //   待つ＝その足では入らず、次の足1本だけ直上VAPに指値。次の足の高値が直上VAPを上抜ければ直上VAPで約定・届かなければ②は入らず0円。次の足がOS4・OS5でも可（_epFrom）。
 // 最初の足の終値が未入力ならCAの1分足の終値で補う（_allCeCaRel・記録には書かない）。返り値の形は _elNextTopRow と同じ（line＝終値で入る・top＝待つ）。
+// 2026-12-08 作り替え（ユーザー指示「分割エントリーでEP②を、次の足まで直上VAPで待ち続けるべきか、EP①の足の確定待ちで入るべきか」）：
+//   対象＝確度B・Fだけ／EP①の足の終値が基準ラインより上・以下のどちらも（以下は今の決まりで次の足1本だけα値）。
+//   金額＝②の分を記録の割合で（B 5:5なら500株分・Fは②の株数分）＝(100−_bRatioOf)/100 を掛ける。
+//   待つ側の直上VAPは _epTopHit（v790：同値は未約定・「あり」の同値約定だけ例外）。
+//   確定待ち側の約定は _epResolve の今の決まり（終値＞基準ラインは次の足の始値＝legOpen があれば・無ければ終値／以下は次の足でα値）。
+//   返り値の lineHow："open"（次の足の始値）/"close"（終値）/"alpha"（α値）・up＝終値が基準ラインより上か・w2＝②の割合。
 function _elCloseWaitRow(s, alpha, cutLine, caRel) {
   if (!s || !_epIsV2(s) || alpha == null) return null;
+  var kd = _kakudoOf(s); if (!_kdBLike(kd)) return null;
   var tp = _epCeTopRel(s); if (tp == null) return null;
   var A = Number(alpha); if (isNaN(A)) return null;
   var cut = cutLine != null ? cutLine : 15;
@@ -4959,21 +4966,28 @@ function _elCloseWaitRow(s, alpha, cutLine, caRel) {
   if (_epTopHit(s, lg.h, tp, A)) return { skip: "topk0", k0: k0 };
   if (c == null && caRel) { c = caRel(k0); src = "ca"; }
   if (c == null || isNaN(Number(c))) return { skip: "noconf", k0: k0 };
-  if (!(Number(c) > A)) return { skip: "closedn", k0: k0 };
+  var up = Number(c) > A;
   var lg1 = r0.legs[k0 + 1];
   if (!lg1 || lg1.h == null) return { skip: "nonext", k0: k0 };
+  var w2 = (100 - _bRatioOf(s)) / 100;
   var v = Object.assign({}, s, { ceOn: true, ceIdx: k0 });
   if (src === "ca") _epCeWriteLeg(v, { h: lg.h, c: Number(c), role: lg.role });
   var amt = function(x, a) {
     var r = _epResolve(x, a);
     if (!r || r.epIdx < 0 || r.judge !== "ok") return { amt: 0, inn: false, r: r };
     var p = _elHoldFinalParts0(x, a, cut);
-    return { amt: (p && p.main != null) ? p.main : 0, inn: true, r: r };
+    return { amt: (p && p.main != null) ? p.main * w2 : 0, inn: true, r: r };
   };
   var line = amt(v, A);
+  var lineHow = !line.inn ? null : (!up ? "alpha" : (_epNxOpenAt(v, r0.legs, k0) ? "open" : "close"));
   var top = { amt: 0, inn: false };
-  if (Number(lg1.h) >= tp) { var t2 = amt(Object.assign({}, base, { _epFrom: k0 + 1 }), tp); if (t2.inn && t2.r.epIdx === k0 + 1) top = t2; }
-  return { k0: k0, a: A, tp: tp, c: Number(c), src: src, line: line.amt, lineIn: line.inn, lineIdx: line.inn ? line.r.epIdx : -1, top: top.amt, topIn: top.inn, kd: _kakudoOf(s) };
+  if (_epTopHit(s, lg1.h, tp, A)) { var t2 = amt(Object.assign({}, base, { _epFrom: k0 + 1 }), tp); if (t2.inn && t2.r.epIdx === k0 + 1) top = t2; }
+  return { k0: k0, a: A, tp: tp, c: Number(c), src: src, up: up, w2: w2, line: line.amt, lineIn: line.inn, lineIdx: line.inn ? line.r.epIdx : -1, lineHow: lineHow, top: top.amt, topIn: top.inn, kd: kd };
+}
+// 確定待ち側の約定の言葉（表・フォームの一行で共通）
+function _elCwLineSub(x) {
+  if (!x || !x.lineIn) return "入らず";
+  return x.lineHow === "open" ? "OS" + (x.lineIdx + 1) + "の始値" : x.lineHow === "alpha" ? "OS" + (x.lineIdx + 1) + "でα値" : "OS" + (x.lineIdx + 1) + "の終値";
 }
 // 記録フォームの直上VAPトグルの右の一行（結論）＋「詳しく見る」（重ね窓・中身は app-06 _ElCloseWaitSection）2026-11-22。
 //   母数＝⚖ の重ね窓と同じ（_snAllAmtRecs）。終値が未入力の記録は、この端末に読み込み済みのCAだけで補う（入力中は通信しない・重ね窓の「CAから終値を補う」で読む）。
@@ -5001,12 +5015,12 @@ function _CloseWaitLine(p) {
   }, [data, tick]);
   if (!res) return null;
   var _f = function(v) { return React.createElement("span", { style: { fontWeight: 800, color: _elPnlColor(v), fontVariantNumeric: "tabular-nums" } }, _elPnlFmt(Math.round(v))); };
-  var verdict = !res.n ? "対象の記録なし" : res.top > res.line ? "→ 待つ方が良い" : res.line > res.top ? "→ 終値で入る方が良い" : "→ 同じ";
+  var verdict = !res.n ? "対象の記録なし" : res.top > res.line ? "→ 待つ方が良い" : res.line > res.top ? "→ 確定待ちの方が良い" : "→ 同じ";
   var close = function(ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); setOpen(false); setTick(function(t) { return t + 1; }); };
-  var line = React.createElement("span", { title: "過去の全記録のうち、最初の足で直上VAPに届かず終値がEPより上だった記録で、EP②の分だけの想定損益（1000株換算・割合は混ぜない）を比べた合計。待つ＝その足では入らず、次の足1本だけ直上VAPに指値（届かなければ0円）。",
+  var line = React.createElement("span", { title: "過去の確度B・Fの記録のうち、EP①が入った足でEP②（直上VAP）に届かなかった記録で、②の分（記録の割合）の想定損益を比べた合計。確定待ち＝今の決まり（終値が基準ラインより上なら次の足の始値・以下なら次の足でα値）。待つ＝次の足1本だけ直上VAPに指値・届かなければ②は入らず0円。",
     style: { display: "inline-flex", alignItems: "center", gap: 5, flexWrap: "wrap", fontSize: 10.5, fontWeight: 700, color: "#57534E", padding: "1px 7px", border: "1px solid #E7E5E4", borderRadius: 6, background: "#FAFAF9" } },
-    React.createElement("span", { style: { color: "#78716C" } }, "⏸ 届かず終値>EPのとき："),
-    res.n ? [React.createElement("span", { key: "a" }, "終値で入る "), _f(res.line), React.createElement("span", { key: "b" }, "／待つ "), _f(res.top), React.createElement("span", { key: "c", style: { color: "#78716C" } }, "（" + res.n + "件）")] : null,
+    React.createElement("span", { style: { color: "#78716C" } }, "⏸ B・Fの②が①の足で直上VAPに届かないとき："),
+    res.n ? [React.createElement("span", { key: "a" }, "確定待ち "), _f(res.line), React.createElement("span", { key: "b" }, "／待つ "), _f(res.top), React.createElement("span", { key: "c", style: { color: "#78716C" } }, "（" + res.n + "件）")] : null,
     React.createElement("span", { style: { color: res.n ? (res.top > res.line ? "#7C3AED" : res.line > res.top ? "#C2410C" : "#78716C") : "#A8A29E", fontWeight: 800 } }, verdict),
     React.createElement("button", { type: "button", onClick: function(ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); setOpen(true); }, title: "記録ごとの表を見る（この画面の上に開きます）",
       style: { padding: "0 7px", fontSize: 10, fontWeight: 800, lineHeight: 1.6, border: "1px solid #C4B5FD", background: "#fff", color: "#7C3AED", borderRadius: 5, cursor: "pointer", whiteSpace: "nowrap" } }, "詳しく見る"));
@@ -5015,7 +5029,7 @@ function _CloseWaitLine(p) {
     ReactDOM.createPortal(React.createElement("div", { onClick: close, style: { position: "fixed", inset: 0, zIndex: 120000, background: "rgba(15,23,42,0.45)", display: "flex", alignItems: "flex-start", justifyContent: "center", padding: "24px 12px", overflowY: "auto", boxSizing: "border-box" } },
       React.createElement("div", { onClick: function(ev) { ev.stopPropagation(); }, style: { background: "#fff", borderRadius: 12, padding: "14px 16px", width: "100%", maxWidth: 980, boxShadow: "0 10px 30px rgba(0,0,0,0.3)", boxSizing: "border-box", position: "relative" } },
         React.createElement("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 } },
-          React.createElement("div", { style: { fontSize: 15, fontWeight: 800, color: "#7C3AED" } }, "⏸ 終値で入る vs 待つ（全記録）"),
+          React.createElement("div", { style: { fontSize: 15, fontWeight: 800, color: "#7C3AED" } }, "⏸ ②：確定待ち vs 直上VAPで待つ（B・F）"),
           React.createElement("button", { type: "button", onClick: close, title: "閉じる", style: { fontSize: 18, lineHeight: 1, padding: "4px 10px", border: "1px solid #ddd", background: "#fff", borderRadius: 8, cursor: "pointer", color: "#555" } }, "×")),
         (typeof _ElCloseWaitSection === "function") ? React.createElement(_ElCloseWaitSection, { recs: res.recs, aiOf: function(r) { return _elAlphaInfo(r, data); }, data: data }) : null)),
       document.body));
