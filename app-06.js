@@ -3068,10 +3068,10 @@ function _ElExit5Section(props) {
 }
 // ===== 🟰 指値同値 2026-12-09（ユーザー要望「指値同値はどういう記録で起こっているか」）=====
 //   脚ごとの判定は app-05 _elEqLegs。EP①（基準ラインの指値）と直上VAP（指値）を分けて、条件ごとに「同値になった割合」を比べる。母数＝⏳と同じ（合計損益と同じ線引き）。
-var _EQ_AXES = [["fin", "最終EPのRN区分"], ["lv", "基準ラインのRN区分"], ["vadj", "VAP補正"], ["radj", "RN補正"], ["sig", "シグナル"], ["kd", "確度"]];
+var _EQ_AXES = [["fin", "最終EPのRN区分"], ["lv", "基準ラインのRN区分"]];   // 2026-12-09b RN区分だけ・「RN以外」の行は出さない（ユーザー指示）
 function _ElEqSection(props) {
   var recs = props.recs || [], aiOf = props.aiOf;
-  var _uA = _snUseSess("elv.eqAxis", "fin"), axis = _uA[0], setAxis = _uA[1];
+  var _uA = _snUseSess("elv.eqAxis", "fin"), axis = _uA[0] === "lv" ? "lv" : "fin", setAxis = _uA[1];
   var _uO = useState(false), open = _uO[0], setOpen = _uO[1];
   var rows = [];
   recs.forEach(function(r) {
@@ -3092,7 +3092,7 @@ function _ElEqSection(props) {
     var tg = (Array.isArray(s.tags) && s.tags.length) ? s.tags : (s.tag ? [s.tag] : ["（シグナルなし）"]);
     return tg;
   };
-  var _order = axis === "fin" || axis === "lv" ? _EQ_RN_TIERS.map(function(x) { return x[1]; }) : null;
+  var _order = _EQ_RN_TIERS.filter(function(x) { return x[0] !== "none"; }).map(function(x) { return x[1]; });
   var _agg = function(list) { var g = { e1: 0, q1: 0, et: 0, qt: 0 }; list.forEach(function(o) { if (o.L.kind === "ep1") { g.e1++; if (o.L.eq) g.q1++; } else { g.et++; if (o.L.eq) g.qt++; } }); return g; };
   var all = _agg(rows);
   var groups = {}, gOrd = [];
@@ -3115,7 +3115,7 @@ function _ElEqSection(props) {
   var head = React.createElement("div", { key: "h", style: { marginBottom: 8 } },
     React.createElement("div", { style: { fontSize: 12.5, fontWeight: 800, color: "#1A1714" } }, "🟰 指値同値 ― どんな記録で、足の高値が指値にちょうど止まるか"),
     React.createElement("div", { style: { fontSize: 10, color: "#78716C", marginTop: 3, lineHeight: 1.6 } },
-      "EPを脚ごとに数えます：EP①＝基準ラインの指値（A+・A−・B+のEP①・CのEP①など）／直上VAP＝直上VAPの指値（B+のEP②・B−の①②・CのEP②③）。「同値」＝高値が指値ちょうどで止まった足があり、同値でも約定とみなすと、もっと早く（または初めて）約定していた脚。実エントリー「あり」で同値約定した脚も同値に数えます。×宣言の後やOS値の無い脚は数えません。表の数字は「同値 / 脚の数（割合）」。全体の割合の1.5倍以上（同値2件以上）のマスは黄色。対象＝合計損益に入る記録（期間は上の選択どおり）。"));
+      "EPを脚ごとに数えます：EP①＝基準ラインの指値（A+・A−・B+のEP①・CのEP①など）／直上VAP＝直上VAPの指値（B+のEP②・B−の①②・CのEP②③）。「同値」＝高値が指値ちょうどで止まった足があり、同値でも約定とみなすと、もっと早く（または初めて）約定していた脚。実エントリー「あり」で同値約定した脚も同値に数えます。×宣言の後やOS値の無い脚は数えません。表の数字は「同値 / 脚の数（割合）」。全体の割合の1.5倍以上（同値2件以上）のマスは黄色。「すべて」とカードはRN以外の脚も含めた全体（比べる基準）。対象＝合計損益に入る記録（期間は上の選択どおり）。"));
   if (!rows.length) return React.createElement("div", null, head, React.createElement("div", { style: { color: "#bbb", textAlign: "center", padding: "16px 0", fontSize: 12 } }, "対象の記録がありません"));
   var kpi = React.createElement("div", { key: "k", style: { display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 8 } },
     _card("EP①（基準ラインの指値）", all.e1 ? (all.q1 + " / " + all.e1 + "（" + p1 + "%）") : "—", "同値 / 脚の数", "k1"),
@@ -3136,9 +3136,9 @@ function _ElEqSection(props) {
           React.createElement("td", { style: Object.assign({}, td, { textAlign: "left", fontWeight: 700, whiteSpace: "normal" }) }, k),
           _rateCell(g.q1, g.e1, p1, "c1"), _rateCell(g.qt, g.et, pt, "c2"));
       }))));
-  var eqList = rows.filter(function(o) { return o.L.eq; }).sort(function(a, b) { return String(b.r.date).localeCompare(String(a.r.date)) || String(b.r.signal.time || "").localeCompare(String(a.r.signal.time || "")); });
+  var eqList = rows.filter(function(o) { return o.L.eq && _eqRnTier(o.L.px) !== "none"; }).sort(function(a, b) { return String(b.r.date).localeCompare(String(a.r.date)) || String(b.r.signal.time || "").localeCompare(String(a.r.signal.time || "")); });
   var recBox = React.createElement("div", { key: "r", style: { marginTop: 10 } },
-    React.createElement("button", { type: "button", onClick: function() { setOpen(!open); }, style: { padding: "4px 10px", fontSize: 11, fontWeight: 700, borderRadius: 8, cursor: "pointer", border: "1px solid #D6D3D1", background: "#fff", color: "#57534E" } }, (open ? "▼" : "▶") + " 同値になった脚（" + eqList.length + "件）"),
+    React.createElement("button", { type: "button", onClick: function() { setOpen(!open); }, style: { padding: "4px 10px", fontSize: 11, fontWeight: 700, borderRadius: 8, cursor: "pointer", border: "1px solid #D6D3D1", background: "#fff", color: "#57534E" } }, (open ? "▼" : "▶") + " 同値になった脚・最終EPがRN（" + eqList.length + "件）"),
     open ? React.createElement("div", { style: { overflowX: "auto", marginTop: 6 } }, React.createElement("table", { style: { borderCollapse: "collapse", minWidth: 640 } },
       React.createElement("thead", null, React.createElement("tr", null, ["日付", "時刻", "銘柄", "シグナル", "確度", "脚", "指値", "RN区分", "基準ライン", "VAP補正", "RN補正", "同値の足", "実エントリー"].map(function(h, i) { return React.createElement("th", { key: i, style: Object.assign({}, th, i < 6 ? { textAlign: "left" } : null) }, h); }))),
       React.createElement("tbody", null, eqList.map(function(o, i) {
