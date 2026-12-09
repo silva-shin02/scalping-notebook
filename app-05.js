@@ -12303,7 +12303,7 @@ function EntryRecordForm(_ref_erf) {
             (fRnAdj == null && _fRnTier) ? React.createElement("span", { style: { fontSize: 9.5, color: "#64748B", whiteSpace: "nowrap" } }, "自動") : null,
             (_fRnAdjEff !== 0) ? React.createElement("button", { type: "button", onClick: function() { setFRnAdj(0); }, style: { padding: "0 6px", fontSize: 10, fontWeight: 700, border: "1px solid #CBD5E1", background: "#fff", color: "#64748B", borderRadius: 4, cursor: "pointer" } }, "外す") : null,
             (!isEdit && fRnAdj != null && _fRnTier) ? React.createElement("button", { type: "button", onClick: function() { setFRnAdj(null); }, style: { padding: "0 6px", fontSize: 10, fontWeight: 700, border: "1px solid #CBD5E1", background: "#fff", color: "#64748B", borderRadius: 4, cursor: "pointer" } }, "自動に戻す") : null) : null,
-          React.createElement("span", { title: "\u57fa\u6e96\u30e9\u30a4\u30f3\uff0bVAP\u5024\uff1d\u4e88\u5b9a\u30a8\u30f3\u30c8\u30ea\u30fc\u4fa1\u683c", style: { fontSize: 11, color: "#1D4ED8", fontWeight: 700, whiteSpace: "nowrap" } }, (fKakudo === "B" ? "\u2192 \u6700\u7d42EP\u2460 " : "\u2192 \u6700\u7d42EP "), React.createElement("span", { style: { fontSize: 13, fontWeight: 800, color: "#1E3A8A" } }, _epTxt), "\u5186")];
+          React.createElement("span", { title: "\u57fa\u6e96\u30e9\u30a4\u30f3\uff0bVAP\u5024\uff1d\u4e88\u5b9a\u30a8\u30f3\u30c8\u30ea\u30fc\u4fa1\u683c", style: { fontSize: 11, color: "#1D4ED8", fontWeight: 700, whiteSpace: "nowrap" } }, ((fKakudo === "B" || fKakudo === "G") ? "\u2192 \u6700\u7d42EP\u2460 " : "\u2192 \u6700\u7d42EP "), React.createElement("span", { style: { fontSize: 13, fontWeight: 800, color: "#1E3A8A" } }, _epTxt), "\u5186")];
         return _kids;
       })();
     return { vap: _k[0], adj: _k[1], rn: _k[2], ep: _k[3], ana: React.createElement(_VapAnaPanel, { data: data, stock: fStock, tags: fTags, vap: fVap, adj: fVapAdj, onAdj: function(k) { setFVapAdj(k); }, excludeId: isEdit ? initSig.id : null, inline: true }) }; }
@@ -13718,30 +13718,32 @@ function EntryRecordForm(_ref_erf) {
               (_kdOpen && !_fCloseSig) ? _common : null,   // 2026-11-20l 基準ラインはVAP値のすぐ上へ（Bはオレンジの箱のEP①の中）・VAP欄があるときの右の最終EPは撤去（ユーザー指示）
               !_kdOpen ? null : fKakudo === "G" ? (function() {   // 確度C（3分割・保存値 G）2026-12-08：①基準ライン＋②直上VAP①＋③直上VAP②（2:3:5・②③は①の足と次の足だけ指値）
                 var cG = _KAKUDO_COL.G, T = (_fVSig && !isNaN(_fAlpha)) ? _elTriDef(_fVSig, _fAlpha) : null, _lvN = parseFloat(fLevelPrice);
-                var _pxIn = function(v, set, ph, lbl) {   // 直上VAP②（確度B−）と同じ入力の形（枠・▲▼・＝基準ライン+〇）2026-12-08
-                  var _lvG = parseFloat(fLevelPrice), _d = (v !== "" && !isNaN(Number(v)) && !isNaN(_lvG)) ? Math.round((Number(v) - _lvG) * 100) / 100 : null;
-                  return React.createElement("span", { style: { display: "inline-flex", alignItems: "center", gap: 4, padding: "3px 8px", border: "1px solid " + cG.bd, borderRadius: 6, background: "#fff", fontSize: 11, flexWrap: "wrap" } },
+                // 2026-12-09 ユーザー指示：②③の入力欄は①の基準ラインの欄と同じ大きさ・最終EPは各行の右（①②③で列をそろえる）・「基準ライン+〇円」の表記なし・①が入らないときは「未達」
+                var _pxIn = function(v, set, ph, lbl) {
+                  return React.createElement("div", { style: { display: "inline-flex", alignItems: "center", gap: 4, padding: "2px 7px", borderRadius: 6, background: "#fff", border: "1px solid " + cG.bd, fontSize: 11 } },
                     React.createElement("span", { style: { color: cG.fg, fontWeight: 700 } }, lbl),
                     React.createElement("div", { style: { display: "flex", alignItems: "stretch", border: "1px solid " + cG.bd, borderRadius: 4, overflow: "hidden" } },
                       React.createElement("input", { type: "text", inputMode: "decimal", value: v, placeholder: ph, onChange: function(e) { set(_toHankakuDecimal(e.target.value)); },
                         style: { padding: "2px 5px", fontSize: 12, fontWeight: 700, color: cG.fg, border: "none", outline: "none", background: "#fff", width: 70, textAlign: "right", boxSizing: "border-box" } }),
                       _stepBtn(function() { _gStep(v, set, 1); }, function() { _gStep(v, set, -1); })),
-                    React.createElement("span", { style: { color: "#94A3B8" } }, "円"),
-                    _d != null ? React.createElement("span", { style: { fontSize: 10, fontWeight: 700, color: "#64748B" } }, "＝基準ライン" + (_d >= 0 ? "+" : "") + _d) : null);
+                    React.createElement("span", { style: { fontSize: 11, color: "#94A3B8" } }, "円"));
                 };
-                var _legRow = function(n, nm, sh, v, set) {
+                var _finEl = function(lbl, px) {   // ①の「→ 最終EP」と同じ見た目
+                  return React.createElement("span", { style: { fontSize: 11, color: "#1D4ED8", fontWeight: 700, whiteSpace: "nowrap" } }, "→ 最終EP" + lbl + " ", React.createElement("span", { style: { fontSize: 13, fontWeight: 800, color: "#1E3A8A" } }, px), "円");
+                };
+                var _cellS = { display: "flex", alignItems: "center", gap: 8, minHeight: 28 };
+                var _legCells = function(n, nm, sh, v, set) {
                   var L = T ? T.legs[n] : null, rel = (v !== "" && !isNaN(Number(v))) ? _gRel(_fVSig, v) : null, res = null;
                   if (L && L.s) { var rr = _epResolve(L.s, L.a); res = (rr && rr.epIdx >= 0 && rr.judge === "ok") ? "OS" + (rr.epIdx + 1) + "で約定" : "届かず（入らず0円）"; }
                   else if (L && L.le1) res = "①の約定値以下なので入らず";
-                  else if (T && !T.ok1 && rel != null) res = "①が入らないので入らず";
-                  return React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 4 } },
-                    React.createElement("div", { style: _rowS }, React.createElement("span", { style: { fontWeight: 800, color: cG.fg } }, nm), React.createElement("span", { style: { color: "#78716C", fontWeight: 700 } }, sh + "株"),
-                      _pxIn(v, set, "株価", n === 1 ? "直上VAP①" : "直上VAP②"),
+                  else if (T && !T.ok1 && rel != null) res = "未達";
+                  return [
+                    React.createElement("span", { key: "n" + n, style: Object.assign({}, _cellS, { fontWeight: 800, color: cG.fg, whiteSpace: "nowrap" }) }, nm),
+                    React.createElement("span", { key: "s" + n, style: Object.assign({}, _cellS, { color: "#78716C", fontWeight: 700, whiteSpace: "nowrap" }) }, sh + "株"),
+                    React.createElement("div", { key: "i" + n, style: _cellS }, _pxIn(v, set, "株価", n === 1 ? "直上VAP①" : "直上VAP②"),
                       !isEdit && v === "" ? React.createElement("span", { style: { fontSize: 10, color: "#DC2626", fontWeight: 800 } }, "必須") : null),
-                    rel != null && !isNaN(_lvN) ? React.createElement("div", { style: _rowS },
-                      React.createElement("span", { style: { fontSize: 11.5, fontWeight: 800, color: "#1E3A8A" } }, "→ 最終EP" + ["", "②", "③"][n] + " " + (Math.round((_lvN + rel) * 100) / 100) + "円"),
-                      React.createElement("span", { style: { fontSize: 10.5, color: "#78716C" } }, "基準ライン" + (rel >= 0 ? "+" : "") + rel + "円" + ((v !== "" && Math.round((Number(v) - _lvN) * 100) / 100 !== rel) ? "（VAP補正後）" : "")),
-                      res ? React.createElement("span", { style: { fontSize: 10.5, fontWeight: 700, color: /約定/.test(res) ? cG.fg : "#B91C1C" } }, res) : null) : null);
+                    React.createElement("div", { key: "f" + n, style: Object.assign({}, _cellS, { flexWrap: "wrap", columnGap: 8, rowGap: 2 }) }, (rel != null && !isNaN(_lvN)) ? _finEl(["", "②", "③"][n], Math.round((_lvN + rel) * 100) / 100) : null,
+                      res ? React.createElement("span", { style: { fontSize: 10.5, fontWeight: 700, color: /約定/.test(res) ? cG.fg : "#B91C1C", whiteSpace: "nowrap" } }, res) : null)];
                 };
                 return React.createElement("div", { style: _boxS(cG.bd, cG.bg) },
                   React.createElement("div", { style: _rowS },
@@ -13749,11 +13751,14 @@ function EntryRecordForm(_ref_erf) {
                     React.createElement("span", { style: { fontWeight: 800, color: cG.fg, fontVariantNumeric: "tabular-nums" } }, "①200株：②300株：③500株（2:3:5・合計1000株）"),
                     React.createElement("span", { style: { fontSize: 10, color: "#78716C" } }, "②③は指値だけ・①が入った足と次の足だけ待つ・初期値は基準ラインから+10円ずつ・同値は約定に数えない（実エントリー「あり」で同値約定した記録だけ約定）・VAP補正は直上VAPと同じ・入らなければ0円")),
                   React.createElement("div", { style: { borderTop: "1px dashed " + cG.bd, alignSelf: "stretch", width: "100%", height: 0 } }),
-                  React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 5 } },
-                    React.createElement("div", { style: _rowS }, React.createElement("span", { style: { fontWeight: 800, color: cG.fg } }, "EP①（基準ライン・指値）"), React.createElement("span", { style: { color: "#78716C", fontWeight: 700 } }, "200株")),
-                    _lvRow, _vapRow),
-                  _legRow(1, "EP②（直上VAP①・指値）", 300, fG2Px, setFG2Px),
-                  _legRow(2, "EP③（直上VAP②・指値）", 500, fG3Px, setFG3Px));
+                  React.createElement("div", { style: { overflowX: "auto", maxWidth: "100%" } },
+                    React.createElement("div", { style: { display: "grid", gridTemplateColumns: "max-content max-content max-content minmax(90px, 1fr)", columnGap: 10, rowGap: 6, alignItems: "center" } },
+                      React.createElement("span", { key: "n0", style: Object.assign({}, _cellS, { fontWeight: 800, color: cG.fg, whiteSpace: "nowrap" }) }, "EP①（基準ライン・指値）"),
+                      React.createElement("span", { key: "s0", style: Object.assign({}, _cellS, { color: "#78716C", fontWeight: 700, whiteSpace: "nowrap" }) }, "200株"),
+                      React.createElement("div", { key: "i0", style: _cellS }, _lvPriceBox("lv_os"), _vp ? _vp.vap : null),
+                      React.createElement("div", { key: "f0", style: _cellS }, _vp ? _vp.ep : null),
+                      _legCells(1, "EP②（直上VAP①・指値）", 300, fG2Px, setFG2Px),
+                      _legCells(2, "EP③（直上VAP②・指値）", 500, fG3Px, setFG3Px))));
               })()
               : _kdBLike(fKakudo) ? React.createElement("div", { style: _boxS(c.bd, fKakudo === "F" ? _KAKUDO_COL.F.bg : "#FFF7ED") },
                 React.createElement("div", { style: _rowS },
