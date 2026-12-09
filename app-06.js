@@ -2960,7 +2960,7 @@ function _ElOffSimSection(props) {
 // 🚪 5分確定足で撤退か 2026-12-07（ユーザー要望「エントリーした足が5分足確定足の場合に、その足のうちに撤退したほうがいいのか、ホールドしてよいのか」）：⏳ のサブタブ "exit5"。
 //   対象＝エントリー足（EP足・分割は①のEP足・次の足の始値で入ったときはその足）が5分足の確定足（_epIs5mConf）の記録。
 //   撤退＝EP足の終値で手じまい（_elDynPlanned＝表の「EP損益」と同じ・分割は割合で混ぜた値）／ホールド＝今の想定損益（_elHoldFinalParts・次足期待度どおり）。金額は表と同じ（1000株換算）。
-function _elExit5Row(s, alpha, cutLine) {
+function _elExit5Row(s, alpha, cutLine, mode) {   // mode "os1"（2026-12-09）＝OS1が5分確定足の記録：撤退＝OS1の終値で手じまい（OS1で入っていなければ入らない＝0円）
   if (!s || alpha == null || !_epIsV2(s)) return null;
   var A = Number(alpha); if (isNaN(A)) return null;
   var cut = cutLine != null ? cutLine : 15;
@@ -2969,19 +2969,21 @@ function _elExit5Row(s, alpha, cutLine) {
   if (!r || r.epIdx < 0) return { skip: "noep" };
   if (r.judge !== "ok") return { skip: "x" };
   if (!/^(\d{1,2}):(\d{2})/.test(s.time || "")) return { skip: "notime" };
-  if (!_epIs5mConf(s.time, r.epIdx)) return null;
-  var ex = _elDynPlanned(s, A, cut), hp = _elHoldFinalParts(s, A, cut), ho = (hp && hp.main != null) ? hp.main : null;
+  var _os1 = mode === "os1";
+  if (!_epIs5mConf(s.time, _os1 ? 0 : r.epIdx)) return null;
+  var ex = (_os1 && r.epIdx > 0) ? 0 : _elDynPlanned(s, A, cut), hp = _elHoldFinalParts(s, A, cut), ho = (hp && hp.main != null) ? hp.main : null;
   if (ex == null || isNaN(Number(ex)) || ho == null) return { skip: "noamt", k0: r.epIdx };
-  var xp = _epNextExpAt(sE, r.epIdx);
+  var xp = _epNextExpAt(sE, _os1 ? 0 : r.epIdx);
   return { k0: r.epIdx, t: _epCeTimeAt(s.time, r.epIdx), ex: Number(ex), ho: ho, d: ho - Number(ex), xp: (xp === "○" || xp === "△" || xp === "×") ? xp : "" };
 }
 var _EXIT5_XP = [["○", "○（ホールドした）"], ["△", "△（ホールドした）"], ["×", "×（EP足で撤退した）"], ["", "未入力"]];
 function _ElExit5Section(props) {
   var recs = props.recs || [], aiOf = props.aiOf;
   var _uO = useState(false), open = _uO[0], setOpen = _uO[1];
+  var _uM = _snUseSess("elv.exit5Mode", "ep"), mode = _uM[0], setMode = _uM[1], _os1 = mode === "os1";   // 2026-12-09 EP足が5分確定足｜OS1が5分確定足（ユーザー要望）
   var ok = [], skipN = 0;
   recs.forEach(function(r) {
-    var a = aiOf(r) || {}, x = _elExit5Row(r.signal, a.alpha, a.cutLine);
+    var a = aiOf(r) || {}, x = _elExit5Row(r.signal, a.alpha, a.cutLine, mode);
     if (!x) return;
     if (x.skip) { if (x.skip === "noamt") skipN++; return; }
     ok.push({ r: r, x: x });
@@ -3000,15 +3002,20 @@ function _ElExit5Section(props) {
       React.createElement("div", { style: { marginTop: 3, fontSize: 15, fontWeight: 800, color: "#1C1917", fontVariantNumeric: "tabular-nums" } }, main),
       sub ? React.createElement("div", { style: { marginTop: 3, fontSize: 10, color: "#78716C", lineHeight: 1.5 } }, sub) : null);
   };
-  var head = React.createElement("div", { key: "h", style: { marginBottom: 8 } },
-    React.createElement("div", { style: { fontSize: 12.5, fontWeight: 800, color: "#1A1714" } }, "🚪 5分確定足で撤退か ― エントリー足が5分足の確定足のとき、その足で撤退 vs ホールド"),
+  var modeBar = React.createElement("div", { key: "m", style: { display: "flex", gap: 5, flexWrap: "wrap", marginBottom: 6 } }, [["ep", "EP足が5分確定足"], ["os1", "OS1が5分確定足"]].map(function(t) {
+    var on = mode === t[0];
+    return React.createElement("button", { key: t[0], type: "button", onClick: function() { setMode(t[0]); }, style: { padding: "4px 10px", fontSize: 11.5, fontWeight: 800, borderRadius: 8, cursor: "pointer", border: "1px solid " + (on ? "#0E7490" : "#D6D3D1"), background: on ? "#0E7490" : "#fff", color: on ? "#fff" : "#57534E" } }, t[1]);
+  }));
+  var head = React.createElement("div", { key: "h", style: { marginBottom: 8 } }, modeBar,
+    React.createElement("div", { style: { fontSize: 12.5, fontWeight: 800, color: "#1A1714" } }, _os1 ? "🚪 OS1が5分確定足 ― OS1の終値で手じまい vs ホールド" : "🚪 5分確定足で撤退か ― エントリー足が5分足の確定足のとき、その足で撤退 vs ホールド"),
     React.createElement("div", { style: { fontSize: 10, color: "#78716C", marginTop: 3, lineHeight: 1.6 } },
-      "対象＝エントリーした足（EP足・分割はEP①の足）が5分足の確定足（1分足の時刻の分の1の位が4か9）の記録。撤退＝EP足の終値で手じまい（表の「EP損益」と同じ）・ホールド＝今の想定損益（次足期待度どおり）。差＝ホールド−撤退（＋ならホールドのほうが良かった）。記録の次足期待度が×（EP足で撤退した）の記録は2つが同じ額になります。金額は表と同じ（1000株換算）。対象＝合計損益に入る記録（期間は上の選択どおり）。"));
+      _os1 ? "対象＝OS1（記録の時刻の1分足）が5分足の確定足（分の1の位が4か9）で、エントリーが成立した記録（EPはOS1〜OS3のどこでも）。撤退＝OS1の終値で手じまい（OS1で入っていれば表の「EP損益」と同じ・OS2以降で入った記録はOS1の確定で見切って入らない＝0円）・ホールド＝今の想定損益。差＝ホールド−撤退（＋ならホールドのほうが良かった）。「次足期待度」はOS1の次足期待度。金額は表と同じ（1000株換算）。対象＝合計損益に入る記録（期間は上の選択どおり）。"
+        : "対象＝エントリーした足（EP足・分割はEP①の足）が5分足の確定足（1分足の時刻の分の1の位が4か9）の記録。撤退＝EP足の終値で手じまい（表の「EP損益」と同じ）・ホールド＝今の想定損益（次足期待度どおり）。差＝ホールド−撤退（＋ならホールドのほうが良かった）。記録の次足期待度が×（EP足で撤退した）の記録は2つが同じ額になります。金額は表と同じ（1000株換算）。対象＝合計損益に入る記録（期間は上の選択どおり）。"));
   if (!n) return React.createElement("div", null, head, React.createElement("div", { style: { color: "#bbb", textAlign: "center", padding: "16px 0", fontSize: 12 } }, "対象の記録がありません"));
   var better = all.ho > all.ex ? "ホールド" : all.ho < all.ex ? "撤退" : "同じ";
   var kpi = React.createElement("div", { key: "k", style: { display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 8 } },
     _card("対象", n + "件", skipN ? "除外：EP足の終値が無く額が出ない " + skipN + "件" : null, "k1"),
-    _card("EP足の終値で撤退", _amt(all.ex), React.createElement("span", null, "1件あたり ", _amt(all.ex / n)), "k2"),
+    _card(_os1 ? "OS1の終値で手じまい" : "EP足の終値で撤退", _amt(all.ex), React.createElement("span", null, "1件あたり ", _amt(all.ex / n)), "k2"),
     _card("ホールド（今の想定損益）", _amt(all.ho), React.createElement("span", null, "1件あたり ", _amt(all.ho / n)), "k3"),
     _card("合計で良いのは", better, React.createElement("span", null, "差（ホールド−撤退） ", _amt(all.ho - all.ex), React.createElement("br"), "ホールドが良い " + all.hw + "件・撤退が良い " + all.ew + "件・同じ " + all.eq + "件"), "k4"));
   var th = { padding: "4px 6px", fontSize: 10.5, fontWeight: 800, color: "#57534E", borderBottom: "1px solid #E7E5E4", textAlign: "right", whiteSpace: "nowrap" };
@@ -3027,10 +3034,10 @@ function _ElExit5Section(props) {
     return React.createElement("div", { key: key, style: { marginTop: 8 } },
       React.createElement("div", { style: { fontSize: 11, fontWeight: 800, color: "#57534E", marginBottom: 3 } }, title),
       React.createElement("div", { style: { overflowX: "auto" } }, React.createElement("table", { style: { borderCollapse: "collapse", minWidth: 460, width: "100%" } },
-        React.createElement("thead", null, React.createElement("tr", null, [firstHead, "件数", "撤退（EP足の終値）", "ホールド（想定損益）", "差（ホールド−撤退）", "ホールドが良い / 撤退が良い / 同じ"].map(function(h, i) { return React.createElement("th", { key: i, style: Object.assign({}, th, i === 0 ? { textAlign: "left" } : null) }, h); }))),
+        React.createElement("thead", null, React.createElement("tr", null, [firstHead, "件数", _os1 ? "撤退（OS1の終値）" : "撤退（EP足の終値）", "ホールド（想定損益）", "差（ホールド−撤退）", "ホールドが良い / 撤退が良い / 同じ"].map(function(h, i) { return React.createElement("th", { key: i, style: Object.assign({}, th, i === 0 ? { textAlign: "left" } : null) }, h); }))),
         React.createElement("tbody", null, rowsEls))));
   };
-  var xpRows = [_row("すべて", all, "all", true)].concat(_EXIT5_XP.map(function(p) {
+  var xpRows = [_row("すべて", all, "all", true)].concat((_os1 ? [["○", "○"], ["△", "△"], ["×", "×"], ["", "未入力"]] : _EXIT5_XP).map(function(p) {
     var g = _agg(ok.filter(function(o) { return o.x.xp === p[0]; }));
     return g.n ? _row(p[1], g, "xp" + p[0]) : null;
   }));
@@ -3038,7 +3045,7 @@ function _ElExit5Section(props) {
     var g = _agg(ok.filter(function(o) { return o.x.k0 === k; }));
     return g.n ? _row("OS" + (k + 1), g, "os" + k) : null;
   });
-  var tbl1 = _tbl("記録の判断（EP足の次足期待度）ごと", xpRows, "t1", "EP足の次足期待度");
+  var tbl1 = _tbl(_os1 ? "記録の判断（OS1の次足期待度）ごと" : "記録の判断（EP足の次足期待度）ごと", xpRows, "t1", _os1 ? "OS1の次足期待度" : "EP足の次足期待度");
   var tbl2 = _tbl("EP足の位置ごと", osRows, "t2", "EP足");
   var list = ok.slice().sort(function(a, b) { return String(b.r.date).localeCompare(String(a.r.date)) || String(b.r.signal.time || "").localeCompare(String(a.r.signal.time || "")); });
   var recBox = React.createElement("div", { key: "r", style: { marginTop: 10 } },
