@@ -3059,6 +3059,100 @@ function _ElExit5Section(props) {
       })))) : null);
   return React.createElement("div", null, head, kpi, tbl1, tbl2, recBox);
 }
+// ===== 🟰 指値同値 2026-12-09（ユーザー要望「指値同値はどういう記録で起こっているか」）=====
+//   脚ごとの判定は app-05 _elEqLegs。EP①（基準ラインの指値）と直上VAP（指値）を分けて、条件ごとに「同値になった割合」を比べる。母数＝⏳と同じ（合計損益と同じ線引き）。
+var _EQ_AXES = [["fin", "最終EPのRN区分"], ["lv", "基準ラインのRN区分"], ["vadj", "VAP補正"], ["radj", "RN補正"], ["sig", "シグナル"], ["kd", "確度"]];
+function _ElEqSection(props) {
+  var recs = props.recs || [], aiOf = props.aiOf;
+  var _uA = _snUseSess("elv.eqAxis", "fin"), axis = _uA[0], setAxis = _uA[1];
+  var _uO = useState(false), open = _uO[0], setOpen = _uO[1];
+  var rows = [];
+  recs.forEach(function(r) {
+    var s = r.signal, a = (aiOf(r) || {}).alpha;
+    var legs = _elEqLegs(s, a != null ? a : _epOwnAlpha(s));
+    if (!legs || !legs.length) return;
+    legs.forEach(function(L) { rows.push({ r: r, L: L }); });
+  });
+  var _tierLbl = function(t) { var o = _EQ_RN_TIERS.filter(function(x) { return x[0] === t; })[0]; return o ? o[1] : "—"; };
+  var _adjLbl = function(v) { return v ? ((v > 0 ? "+" : "−") + Math.abs(v) + "円") : "なし（0円）"; };
+  var _keysOf = function(o) {
+    var s = o.r.signal;
+    if (axis === "fin") return [_tierLbl(_eqRnTier(o.L.px))];
+    if (axis === "lv") return [_tierLbl(_eqRnTier(Number(s.levelPrice)))];
+    if (axis === "vadj") return [_adjLbl(_vapAdjOf(s))];
+    if (axis === "radj") return [_adjLbl(_rnAdjOf(s))];
+    if (axis === "kd") { var k = _kakudoOf(s); return [k ? _kdLbl(k) : "未設定"]; }
+    var tg = (Array.isArray(s.tags) && s.tags.length) ? s.tags : (s.tag ? [s.tag] : ["（シグナルなし）"]);
+    return tg;
+  };
+  var _order = axis === "fin" || axis === "lv" ? _EQ_RN_TIERS.map(function(x) { return x[1]; }) : null;
+  var _agg = function(list) { var g = { e1: 0, q1: 0, et: 0, qt: 0 }; list.forEach(function(o) { if (o.L.kind === "ep1") { g.e1++; if (o.L.eq) g.q1++; } else { g.et++; if (o.L.eq) g.qt++; } }); return g; };
+  var all = _agg(rows);
+  var groups = {}, gOrd = [];
+  rows.forEach(function(o) { _keysOf(o).forEach(function(k) { if (!groups[k]) { groups[k] = []; gOrd.push(k); } groups[k].push(o); }); });
+  var keys = _order ? _order.filter(function(k) { return groups[k]; }) : gOrd.slice().sort(function(a, b) { return groups[b].length - groups[a].length; });
+  var _pct = function(q, n) { return n ? Math.round(q / n * 1000) / 10 : null; };
+  var p1 = _pct(all.q1, all.e1), pt = _pct(all.qt, all.et);
+  var th = { padding: "4px 6px", fontSize: 10.5, fontWeight: 800, color: "#57534E", borderBottom: "1px solid #E7E5E4", textAlign: "right", whiteSpace: "nowrap" };
+  var td = { padding: "3px 6px", fontSize: 11.5, textAlign: "right", borderBottom: "1px solid #F5F5F4", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" };
+  var _rateCell = function(q, n, base, key) {
+    var p = _pct(q, n), hi = p != null && base != null && n >= 3 && p >= base * 1.5 && q >= 2;
+    return React.createElement("td", { key: key, style: Object.assign({}, td, hi ? { background: "#FEF3C7", fontWeight: 800 } : null) }, n ? (q + " / " + n + "（" + p + "%）") : "—");
+  };
+  var _card = function(title, main, sub, key) {
+    return React.createElement("div", { key: key, style: { flex: "1 1 150px", minWidth: 0, background: "#FAFAF9", border: "1px solid #E7E5E4", borderRadius: 10, padding: "8px 10px" } },
+      React.createElement("div", { style: { fontSize: 10, fontWeight: 700, color: "#78716C" } }, title),
+      React.createElement("div", { style: { marginTop: 3, fontSize: 15, fontWeight: 800, color: "#1C1917", fontVariantNumeric: "tabular-nums" } }, main),
+      sub ? React.createElement("div", { style: { marginTop: 3, fontSize: 10, color: "#78716C", lineHeight: 1.5 } }, sub) : null);
+  };
+  var head = React.createElement("div", { key: "h", style: { marginBottom: 8 } },
+    React.createElement("div", { style: { fontSize: 12.5, fontWeight: 800, color: "#1A1714" } }, "🟰 指値同値 ― どんな記録で、足の高値が指値にちょうど止まるか"),
+    React.createElement("div", { style: { fontSize: 10, color: "#78716C", marginTop: 3, lineHeight: 1.6 } },
+      "EPを脚ごとに数えます：EP①＝基準ラインの指値（A+・A−・B+のEP①・CのEP①など）／直上VAP＝直上VAPの指値（B+のEP②・B−の①②・CのEP②③）。「同値」＝高値が指値ちょうどで止まった足があり、同値でも約定とみなすと、もっと早く（または初めて）約定していた脚。実エントリー「あり」で同値約定した脚も同値に数えます。×宣言の後やOS値の無い脚は数えません。表の数字は「同値 / 脚の数（割合）」。全体の割合の1.5倍以上（同値2件以上）のマスは黄色。対象＝合計損益に入る記録（期間は上の選択どおり）。"));
+  if (!rows.length) return React.createElement("div", null, head, React.createElement("div", { style: { color: "#bbb", textAlign: "center", padding: "16px 0", fontSize: 12 } }, "対象の記録がありません"));
+  var kpi = React.createElement("div", { key: "k", style: { display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 8 } },
+    _card("EP①（基準ラインの指値）", all.e1 ? (all.q1 + " / " + all.e1 + "（" + p1 + "%）") : "—", "同値 / 脚の数", "k1"),
+    _card("直上VAP（指値）", all.et ? (all.qt + " / " + all.et + "（" + pt + "%）") : "—", "同値 / 脚の数", "k2"));
+  var axBar = React.createElement("div", { key: "ax", style: { display: "flex", gap: 5, flexWrap: "wrap", margin: "4px 0 6px" } }, _EQ_AXES.map(function(t) {
+    var on = axis === t[0];
+    return React.createElement("button", { key: t[0], type: "button", onClick: function() { setAxis(t[0]); }, style: { padding: "4px 10px", fontSize: 11.5, fontWeight: 800, borderRadius: 8, cursor: "pointer", border: "1px solid " + (on ? "#0F766E" : "#D6D3D1"), background: on ? "#0F766E" : "#fff", color: on ? "#fff" : "#57534E" } }, t[1]);
+  }));
+  var tbl = React.createElement("div", { key: "t", style: { overflowX: "auto" } }, React.createElement("table", { style: { borderCollapse: "collapse", minWidth: 420, width: "100%" } },
+    React.createElement("thead", null, React.createElement("tr", null, [(_EQ_AXES.filter(function(x) { return x[0] === axis; })[0] || [0, ""])[1], "EP①（基準ライン）", "直上VAP"].map(function(h, i) { return React.createElement("th", { key: i, style: Object.assign({}, th, i === 0 ? { textAlign: "left" } : null) }, h); }))),
+    React.createElement("tbody", null,
+      React.createElement("tr", { key: "all", style: { background: "#F5F5F4" } },
+        React.createElement("td", { style: Object.assign({}, td, { textAlign: "left", fontWeight: 800 }) }, "すべて"),
+        _rateCell(all.q1, all.e1, null, "a1"), _rateCell(all.qt, all.et, null, "a2")),
+      keys.map(function(k) {
+        var g = _agg(groups[k]);
+        return React.createElement("tr", { key: k },
+          React.createElement("td", { style: Object.assign({}, td, { textAlign: "left", fontWeight: 700, whiteSpace: "normal" }) }, k),
+          _rateCell(g.q1, g.e1, p1, "c1"), _rateCell(g.qt, g.et, pt, "c2"));
+      }))));
+  var eqList = rows.filter(function(o) { return o.L.eq; }).sort(function(a, b) { return String(b.r.date).localeCompare(String(a.r.date)) || String(b.r.signal.time || "").localeCompare(String(a.r.signal.time || "")); });
+  var recBox = React.createElement("div", { key: "r", style: { marginTop: 10 } },
+    React.createElement("button", { type: "button", onClick: function() { setOpen(!open); }, style: { padding: "4px 10px", fontSize: 11, fontWeight: 700, borderRadius: 8, cursor: "pointer", border: "1px solid #D6D3D1", background: "#fff", color: "#57534E" } }, (open ? "▼" : "▶") + " 同値になった脚（" + eqList.length + "件）"),
+    open ? React.createElement("div", { style: { overflowX: "auto", marginTop: 6 } }, React.createElement("table", { style: { borderCollapse: "collapse", minWidth: 640 } },
+      React.createElement("thead", null, React.createElement("tr", null, ["日付", "時刻", "銘柄", "シグナル", "確度", "脚", "指値", "RN区分", "基準ライン", "VAP補正", "RN補正", "同値の足", "実エントリー"].map(function(h, i) { return React.createElement("th", { key: i, style: Object.assign({}, th, i < 6 ? { textAlign: "left" } : null) }, h); }))),
+      React.createElement("tbody", null, eqList.map(function(o, i) {
+        var s = o.r.signal, k = _kakudoOf(s), L = o.L, tl = { textAlign: "left" };
+        return React.createElement("tr", { key: i },
+          React.createElement("td", { style: Object.assign({}, td, tl) }, o.r.date),
+          React.createElement("td", { style: Object.assign({}, td, tl) }, s.time || ""),
+          React.createElement("td", { style: Object.assign({}, td, tl) }, o.r.stock),
+          React.createElement("td", { style: Object.assign({}, td, tl, { whiteSpace: "normal" }) }, (Array.isArray(s.tags) && s.tags.length ? s.tags : [s.tag || ""]).join("・")),
+          React.createElement("td", { style: Object.assign({}, td, tl) }, k ? _kdLbl(k) : "—"),
+          React.createElement("td", { style: Object.assign({}, td, tl) }, (L.kind === "ep1" ? "EP" : "直上VAP") + (L.no ? "（" + L.no + "）" : "")),
+          React.createElement("td", { style: td }, L.px + "円"),
+          React.createElement("td", { style: td }, _tierLbl(_eqRnTier(L.px)).replace(/（.*$/, "")),
+          React.createElement("td", { style: td }, s.levelPrice),
+          React.createElement("td", { style: td }, _adjLbl(_vapAdjOf(s))),
+          React.createElement("td", { style: td }, _adjLbl(_rnAdjOf(s))),
+          React.createElement("td", { style: td }, L.idx >= 0 ? "OS" + (L.idx + 1) : "—"),
+          React.createElement("td", { style: td }, s.entered === true ? "あり" : "—"));
+      })))) : null);
+  return React.createElement("div", null, head, kpi, axBar, tbl, recBox);
+}
 var _CE_SUBTABS = [["five", "⏳ 5分確定待ち"], ["good", "✅ 待つべき場面"], ["bad", "⛔ 待たない場面"], ["detail", "📊 条件ごとの内訳"], ["bsplit", "⚖ 分割の割合"], ["nexthi", "📈 EP①の次の足"], ["offsim", "💹 EP②は＋何円か"], ["exit5", "🚪 5分確定足で撤退か"], ["topvap", "🎯 直上VAP（確定待ち・次の足・待つか）"]];   // 2026-11-22 🎯・⏭・⏸ は1つにまとめて中で切替（_ElTopVapTabs）
 function _ElCeTabs(props) {
   var _u = _snUseSess("elv.ceSub", _snBSplitReq ? "bsplit" : "five"), sub = _u[0], setSub = _u[1];
@@ -8481,7 +8575,7 @@ function EntryLogViewBody(_ref_elv2, legacy, setLegacy) {
   // 未達タブのバッジ件数は、選択中シグナルの母数で数える（シグナル軸の下で _missCnt を定義 2026-07-01）。
   // 記録帳のサブタブ集合は表示中ピルで出し分け: 全銘柄合算「💰損益」は集計/期間のみ・各銘柄タブはフル分析タブ＋未達（銘柄別＝全項目を分析する方針）。2026-06-22
   var _tabs = _isAllStock
-    ? [["sum", "📊 集計"], ["prov", "🌱 仮シグナル"], ["bigav", "危機一髪"], ["ce", "⏳ 5分確定待ち"]].concat(legacy ? [] : [["alpha", "📐 VAP値"], ["rn", "🔢 RN補正"]]).concat([["mw", "📅 月間・週間"], ["sim", "🧮 シミュ"], ["proj", "📈 損益推移シミュレーター"]])   // 2026-07-20f 全銘柄一括シミュを期間の右に新設（ユーザー要望）。2026-08-05 損益推移シミュレーター（app-09.js）をシミュの右に追加。2026-08-12 「📆 期間」(view:"period")を「📅 月間・週間」(view:"mw")へ作り替え（ユーザー要望＝期間タブは使っていないので廃止し、その場所に月間/週間の分析テーブルを置く）
+    ? [["sum", "📊 集計"], ["prov", "🌱 仮シグナル"], ["bigav", "危機一髪"], ["ce", "⏳ 5分確定待ち"]].concat(legacy ? [] : [["alpha", "📐 VAP値"], ["rn", "🔢 RN補正"], ["eq", "🟰 指値同値"]]).concat([["mw", "📅 月間・週間"], ["sim", "🧮 シミュ"], ["proj", "📈 損益推移シミュレーター"]])   // 2026-07-20f 全銘柄一括シミュを期間の右に新設（ユーザー要望）。2026-08-05 損益推移シミュレーター（app-09.js）をシミュの右に追加。2026-08-12 「📆 期間」(view:"period")を「📅 月間・週間」(view:"mw")へ作り替え（ユーザー要望＝期間タブは使っていないので廃止し、その場所に月間/週間の分析テーブルを置く）
     : [["sum", "📊 集計"], ["alpha", legacy ? "📐 α値" : "📐 VAP値"], ["miss", "❌ 未達"], ["mw", "📅 月間・週間"], ["deep", "🔬 深掘り"], ["sim", "🧮 シミュ"]];
   // 2026-09-02 「🩹 補正要否」タブを撤去＝対象シグナル（既定「底つきライン」・_SPN_DEFAULT_SIGNALS）のタブ内へ移設（ユーザー指示「この補正は底つきラインでしか使わない」）。
   var _SIG_TABS = (legacy ? [] : [["vap", "📐 VAP値"]]).concat((legacy ? [["band", "💴 株価帯別"]] : []).concat(legacy ? [["uki", "⚡ 浮き足"], ["rn", "🔢 RN加算"]] : []));   // 2026-10-05 VAP枠に浮き足・RN加算は無い＝タブごと出さない。 2026-10-04 📐VAP値（シグナル別比較）を先頭に追加（8/20以降の枠のみ）。 2026-08-20b 「📥 確定待ち」はここに一度置いたが、ユーザー決定で💰損益タブ（_tabsの全銘柄側）へ移設した。   // 2026-08-18 %テーブル撤去にともない「⚡ 浮き足%」→「⚡ 浮き足」へ改称（中身は円建ての最適化表・記録一覧・🔁応用α換算）。   // 📡シグナル総合のサブタブ 2026-07-12（時間帯/曜日は2026-07-16撤去＝ユーザー不要）。RN→RN加算改名 2026-07-19。株価帯別を浮き足%の左へ移設 2026-07-22i（旧・全銘柄集計の分析軸トグルから移動）。損切りを株価帯別の右に追加 2026-07-27（銘柄別タブの🛑損切りは存続＝両方で見る・全銘柄側は株価帯で区切る＝円建ての損切り値を銘柄横断で混ぜても意味が壊れないように）
@@ -11079,6 +11173,10 @@ function EntryLogViewBody(_ref_elv2, legacy, setLegacy) {
     _tabBody = _cardify([
       _elCard(React.createElement(_ElRnAdjBoard, { recs: _rnRecs, aiOf: _ai, data: data, save: save, recTable: function(rs, ex) { return _recTable(rs, "full", "rnadj_", null, null, ex); } }))
     ]);
+  } else if (view === "eq" && _isAllStock && !legacy) {
+    // 🟰 指値同値 2026-12-09。母数＝⏳と同じ（合計損益と同じ線引き）。本体は _ElEqSection（判定は app-05 _elEqLegs）。
+    var _eqRecs = v2recs.filter(function(r) { return r && r.signal && !_isDataOnly(data, r) && !_elIsProvisional(r.signal) && _elAmtRecOk(r) && !_elCollExcluded(data, r, _collScope); });
+    _tabBody = _cardify([_elCard(React.createElement(_ElEqSection, { recs: _eqRecs, aiOf: _ai, data: data }))]);
   } else if (view === "bigav" && _isAllStock) {
     // 🛡 危機一髪 2026-11-29。母数＝画面上部の期間選択の全記録（v2）。スルー・選定外・仮・被り選外も含め、表の中で分けて数える。
     var _baRecs = filtered.filter(function(r) { return r && r.signal && _epIsV2(r.signal); });

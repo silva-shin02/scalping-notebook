@@ -6685,6 +6685,56 @@ function _elFillEqStats(recs, getAlpha, getCut) {
   return o;
 }
 // r={stock,date,signal,item} 版と件数版（KPI/セクション表示用）。
+// ===== 🟰 指値同値の分析 2026-12-09（ユーザー要望「指値同値はどういう記録で起こっているか」・EPが中RNに多い気がする）=====
+//   記録のEPを脚ごと（EP①＝基準ラインの指値・直上VAP＝B+/F のEP②・B−の①②・C の②③）に分け、「同値でも約定とみなすと、より早い足で（または初めて）約定する」脚を「同値」とする。
+//   実エントリー「あり」で同値約定した記録も同値に数える（entered を外して判定）。×宣言の後の到達・OS値の無い脚は数えない。計算だけで記録は変えない。
+function _eqRnTier(p) {
+  if (p == null || isNaN(Number(p))) return null;
+  var t = _rnTierOfPrice(p); if (t) return t;
+  var c = Math.round(Number(p) * 100);
+  return c % 1000 === 0 ? "small" : "none";
+}
+var _EQ_RN_TIERS = [["top", "特大RN（…000円）"], ["big", "大RN（…00円）"], ["mid", "中RN（…50円）"], ["small", "小RN（…10円）"], ["none", "RN以外"]];
+function _elEqLegJudge(ls, la) {
+  if (!ls || la == null || isNaN(Number(la))) return null;
+  var s0 = Object.assign({}, ls, { entered: false });
+  var r = _epResolve(s0, Number(la)), rL = _elFillEqLoose(function() { return _epResolve(s0, Number(la)); });
+  if (!r && !rL) return null;
+  var okS = !!(r && r.epIdx >= 0 && r.judge === "ok"), okL = !!(rL && rL.epIdx >= 0 && rL.judge === "ok");
+  if (!okS && !okL && !(r && r.judge === "miss") && !(rL && rL.judge === "miss")) return null;   // ×宣言の後・判定できない脚は数えない
+  return { eq: okL && (!okS || rL.epIdx < r.epIdx), idx: okL ? rL.epIdx : -1 };
+}
+function _elEqLegs(s, alpha) {
+  if (!s || !_epIsV2(s) || s.levelPrice == null || s.levelPrice === "") return null;
+  var A = Number(alpha != null ? alpha : _epOwnAlpha(s)), lv = Number(s.levelPrice);
+  if (isNaN(A) || isNaN(lv)) return null;
+  var out = [], k = _kakudoOf(s);
+  var push = function(kind, no, ls, la, rel) {
+    if (rel == null || isNaN(Number(rel))) return;
+    var j = _elEqLegJudge(ls, la); if (!j) return;
+    out.push({ kind: kind, no: no, px: Math.round((lv + Number(rel)) * 100) / 100, eq: j.eq, idx: j.idx });
+  };
+  var T = _elTriDef(s, A);
+  if (T) {
+    push("ep1", "①", T.legs[0].s, T.legs[0].a, T.legs[0].a);
+    T.legs.forEach(function(L, i) { if (i && L.s) push("top", i === 1 ? "②" : "③", L.s, L.a, L.a); });
+    return out;
+  }
+  var D = _elSplitDef(s, A);
+  if (D && D.kd !== "D") {
+    push("ep1", "①", D.sA, D.aA, D.aA);
+    if (s.ceTopPx != null && s.ceTopPx !== "") push("top", "②", D.sC, D.aC, _epCeTopRel(s));
+    return out;
+  }
+  if (D) {
+    if (s.ceTopPx != null && s.ceTopPx !== "") push("top", "①", D.sA, D.aA, _epCeTopRel(s)); else push("ep1", "①", D.sA, D.aA, D.aA);
+    if (D.top2) push("top", "②", D.sC, D.aC, D.aC);
+    return out;
+  }
+  if (s.ceOn === true && s.ceTopPx != null && s.ceTopPx !== "") push("top", "", s, A, _epCeTopRel(s));
+  else push("ep1", "", s, A, A);
+  return out;
+}
 function _elFillRiskRec(r) { return !!(r && r.signal && _elFillRisk(r.signal, r.item)); }
 function _elFillRiskCountRecs(recs) { var n = 0; (recs || []).forEach(function(r) { if (_elFillRiskRec(r)) n++; }); return n; }
 // ===== 指値同値の記録行の見せ方 2026-10-05（ユーザー相談の結果）=====
