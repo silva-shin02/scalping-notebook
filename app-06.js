@@ -3078,7 +3078,7 @@ function _ElEqSection(props) {
     var s = r.signal, a = (aiOf(r) || {}).alpha;
     var legs = _elEqLegs(s, a != null ? a : _epOwnAlpha(s));
     if (!legs || !legs.length) return;
-    legs.forEach(function(L) { rows.push({ r: r, L: L }); });
+    legs.forEach(function(L) { if (_eqRnTier(L.px) === "mid") rows.push({ r: r, L: L }); });   // 2026-12-09c 最終EPが中RNの脚だけ（ユーザー指示）
   });
   var _tierLbl = function(t) { var o = _EQ_RN_TIERS.filter(function(x) { return x[0] === t; })[0]; return o ? o[1] : "—"; };
   var _adjLbl = function(v) { return v ? ((v > 0 ? "+" : "−") + Math.abs(v) + "円") : "なし（0円）"; };
@@ -3113,13 +3113,13 @@ function _ElEqSection(props) {
       sub ? React.createElement("div", { style: { marginTop: 3, fontSize: 10, color: "#78716C", lineHeight: 1.5 } }, sub) : null);
   };
   var head = React.createElement("div", { key: "h", style: { marginBottom: 8 } },
-    React.createElement("div", { style: { fontSize: 12.5, fontWeight: 800, color: "#1A1714" } }, "🟰 指値同値 ― どんな記録で、足の高値が指値にちょうど止まるか"),
+    React.createElement("div", { style: { fontSize: 12.5, fontWeight: 800, color: "#1A1714" } }, "🟰 指値同値 ― 最終EPが中RN（…50円）の指値で、足の高値がちょうど止まった割合"),
     React.createElement("div", { style: { fontSize: 10, color: "#78716C", marginTop: 3, lineHeight: 1.6 } },
-      "EPを脚ごとに数えます：EP①＝基準ラインの指値（A+・A−・B+のEP①・CのEP①など）／直上VAP＝直上VAPの指値（B+のEP②・B−の①②・CのEP②③）。「同値」＝高値が指値ちょうどで止まった足があり、同値でも約定とみなすと、もっと早く（または初めて）約定していた脚。実エントリー「あり」で同値約定した脚も同値に数えます。×宣言の後やOS値の無い脚は数えません。表の数字は「同値 / 脚の数（割合）」。全体の割合の1.5倍以上（同値2件以上）のマスは黄色。「すべて」とカードはRN以外の脚も含めた全体（比べる基準）。対象＝合計損益に入る記録（期間は上の選択どおり）。"));
+      "EPを脚ごとに数えます：EP①＝基準ラインの指値（A+・A−・B+のEP①・CのEP①など）／直上VAP＝直上VAPの指値（B+のEP②・B−の①②・CのEP②③）。「同値」＝高値が指値ちょうどで止まった足があり、同値でも約定とみなすと、もっと早く（または初めて）約定していた脚。実エントリー「あり」で同値約定した脚も同値に数えます。×宣言の後やOS値の無い脚は数えません。表の数字は「同値 / 脚の数（割合）」。対象は最終EP（指値）が中RN（…50円）の脚だけ。対象＝合計損益に入る記録（期間は上の選択どおり）。"));
   if (!rows.length) return React.createElement("div", null, head, React.createElement("div", { style: { color: "#bbb", textAlign: "center", padding: "16px 0", fontSize: 12 } }, "対象の記録がありません"));
   var kpi = React.createElement("div", { key: "k", style: { display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 8 } },
-    _card("EP①（基準ラインの指値）", all.e1 ? (all.q1 + " / " + all.e1 + "（" + p1 + "%）") : "—", "同値 / 脚の数", "k1"),
-    _card("直上VAP（指値）", all.et ? (all.qt + " / " + all.et + "（" + pt + "%）") : "—", "同値 / 脚の数", "k2"));
+    _card("EP①（基準ラインの指値・中RN）", all.e1 ? (all.q1 + " / " + all.e1 + "（" + p1 + "%）") : "—", "同値 / 脚の数", "k1"),
+    _card("直上VAP（指値・中RN）", all.et ? (all.qt + " / " + all.et + "（" + pt + "%）") : "—", "同値 / 脚の数", "k2"));
   var axBar = React.createElement("div", { key: "ax", style: { display: "flex", gap: 5, flexWrap: "wrap", margin: "4px 0 6px" } }, _EQ_AXES.map(function(t) {
     var on = axis === t[0];
     return React.createElement("button", { key: t[0], type: "button", onClick: function() { setAxis(t[0]); }, style: { padding: "4px 10px", fontSize: 11.5, fontWeight: 800, borderRadius: 8, cursor: "pointer", border: "1px solid " + (on ? "#0F766E" : "#D6D3D1"), background: on ? "#0F766E" : "#fff", color: on ? "#fff" : "#57534E" } }, t[1]);
@@ -3136,9 +3136,9 @@ function _ElEqSection(props) {
           React.createElement("td", { style: Object.assign({}, td, { textAlign: "left", fontWeight: 700, whiteSpace: "normal" }) }, k),
           _rateCell(g.q1, g.e1, p1, "c1"), _rateCell(g.qt, g.et, pt, "c2"));
       }))));
-  var eqList = rows.filter(function(o) { return o.L.eq && _eqRnTier(o.L.px) !== "none"; }).sort(function(a, b) { return String(b.r.date).localeCompare(String(a.r.date)) || String(b.r.signal.time || "").localeCompare(String(a.r.signal.time || "")); });
+  var eqList = rows.filter(function(o) { return o.L.eq; }).sort(function(a, b) { return String(b.r.date).localeCompare(String(a.r.date)) || String(b.r.signal.time || "").localeCompare(String(a.r.signal.time || "")); });
   var recBox = React.createElement("div", { key: "r", style: { marginTop: 10 } },
-    React.createElement("button", { type: "button", onClick: function() { setOpen(!open); }, style: { padding: "4px 10px", fontSize: 11, fontWeight: 700, borderRadius: 8, cursor: "pointer", border: "1px solid #D6D3D1", background: "#fff", color: "#57534E" } }, (open ? "▼" : "▶") + " 同値になった脚・最終EPがRN（" + eqList.length + "件）"),
+    React.createElement("button", { type: "button", onClick: function() { setOpen(!open); }, style: { padding: "4px 10px", fontSize: 11, fontWeight: 700, borderRadius: 8, cursor: "pointer", border: "1px solid #D6D3D1", background: "#fff", color: "#57534E" } }, (open ? "▼" : "▶") + " 同値になった脚（" + eqList.length + "件）"),
     open ? React.createElement("div", { style: { overflowX: "auto", marginTop: 6 } }, React.createElement("table", { style: { borderCollapse: "collapse", minWidth: 640 } },
       React.createElement("thead", null, React.createElement("tr", null, ["日付", "時刻", "銘柄", "シグナル", "確度", "脚", "指値", "RN区分", "基準ライン", "VAP補正", "RN補正", "同値の足", "実エントリー"].map(function(h, i) { return React.createElement("th", { key: i, style: Object.assign({}, th, i < 6 ? { textAlign: "left" } : null) }, h); }))),
       React.createElement("tbody", null, eqList.map(function(o, i) {
@@ -3158,7 +3158,7 @@ function _ElEqSection(props) {
           React.createElement("td", { style: td }, L.idx >= 0 ? "OS" + (L.idx + 1) : "—"),
           React.createElement("td", { style: td }, s.entered === true ? "あり" : "—"));
       })))) : null);
-  return React.createElement("div", null, head, kpi, axBar, tbl, recBox);
+  return React.createElement("div", null, head, kpi, recBox);
 }
 var _CE_SUBTABS = [["five", "⏳ 5分確定待ち"], ["good", "✅ 待つべき場面"], ["bad", "⛔ 待たない場面"], ["detail", "📊 条件ごとの内訳"], ["bsplit", "⚖ 分割の割合"], ["nexthi", "📈 EP①の次の足"], ["offsim", "💹 EP②は＋何円か"], ["exit5", "🚪 5分確定足で撤退か"], ["topvap", "🎯 直上VAP（確定待ち・次の足・待つか）"]];   // 2026-11-22 🎯・⏭・⏸ は1つにまとめて中で切替（_ElTopVapTabs）
 function _ElCeTabs(props) {
