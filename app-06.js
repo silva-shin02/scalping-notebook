@@ -2425,6 +2425,101 @@ function _ElGSplitSection(props) {
     listRecs.length ? (props.recTable ? props.recTable(listRecs, extra) : React.createElement("div", { style: { fontSize: 11, color: "#475569" } }, listRecs.length + "件")) : React.createElement("div", { style: { color: "#bbb", fontSize: 11 } }, "該当なし"));
   return React.createElement("div", null, head, kpi, note, table, list);
 }
+// ===== 🎚 確度採点 2026-12-10（ユーザー指示「そもそもその確度で正解だったのか」）=====
+//   同じ記録を A+・A−・B+・B−・C で入っていたらの想定損益を並べ、いちばん良い確度＝正解。計算は app-05 _elKdScoreVals（各確度の株数のまま・A−は株数の初期値）。
+//   母数＝合計損益と同じ線引き（スルー・仮シグナル・被り選外などは除く）・旧C/旧F・確度未設定は除く。
+function _ElKdScoreSection(props) {
+  var recs = props.recs || [], data = props.data;
+  var _uF = useState("all"), fil = _uF[0], setFil = _uF[1];
+  var K = _KD_SC_KEYS;
+  var ok = [];
+  recs.forEach(function(r) { var x = _elKdScoreVals(data, r.signal); if (x && x.mine != null) ok.push({ r: r, x: x }); });
+  var _pct = function(v) { return v == null ? "—" : Math.round(v * 1000) / 10 + "%"; };
+  var _amt = function(v, st) { return React.createElement("span", { style: Object.assign({ fontWeight: 800, color: _elPnlColor(v), fontVariantNumeric: "tabular-nums" }, st || {}) }, _elPnlFmt(v == null ? null : Math.round(v))); };
+  var _badge = function(k, sm) { var c = _KAKUDO_COL[k]; return React.createElement("span", { style: { display: "inline-block", minWidth: sm ? 22 : 28, textAlign: "center", fontWeight: 800, borderRadius: 5, padding: "0 4px", fontSize: sm ? 10 : 11, border: "1px solid " + c.bd, color: c.fg, background: c.bg } }, _kdLbl(k)); };
+  var _card = function(title, main, sub, key) {
+    return React.createElement("div", { key: key, style: { flex: "1 1 170px", minWidth: 0, background: "#FAFAF9", border: "1px solid #E7E5E4", borderRadius: 10, padding: "8px 10px" } },
+      React.createElement("div", { style: { fontSize: 10, fontWeight: 700, color: "#78716C" } }, title),
+      React.createElement("div", { style: { marginTop: 3, fontSize: 13, fontWeight: 800, color: "#1C1917", display: "flex", alignItems: "baseline", gap: 6, flexWrap: "wrap" } }, main),
+      sub ? React.createElement("div", { style: { marginTop: 3, fontSize: 10, color: "#78716C", lineHeight: 1.5 } }, sub) : null);
+  };
+  var _pill = function(on, label, onClick, key) {
+    return React.createElement("button", { key: key, type: "button", onClick: onClick, style: { padding: "3px 10px", fontSize: 11, fontWeight: 700, borderRadius: 14, cursor: "pointer", border: "1px solid " + (on ? "#0F766E" : "#D6D3D1"), background: on ? "#CCFBF1" : "#fff", color: on ? "#0F766E" : "#57534E" } }, label);
+  };
+  var head = React.createElement("div", { key: "h", style: { marginBottom: 8 } },
+    React.createElement("div", { style: { fontSize: 12.5, fontWeight: 800, color: "#1A1714" } }, "🎚 確度採点 ― 選んだ確度は正解だったか"),
+    React.createElement("div", { style: { fontSize: 10, color: "#78716C", marginTop: 3, lineHeight: 1.6 } },
+      "同じ記録を A+・A−・B+・B−・C で入っていたらの想定損益（1000株換算・各確度の株数のまま＝A−は" + _dSharesDef(data) + "株）を出し、いちばん良かった確度を「正解」とします（同額なら全部正解）。選んだ確度は記録そのまま（表の想定損益と同じ）。ほかの確度は割合・株数・②の＋〇円を設定の初期値で、Cの②③が無い記録は ②＝直上VAP（無ければ基準ライン+10円）・③＝②+10円 で計算します。×宣言・見送りは記録のまま。対象＝合計損益と同じ線引き（スルー・仮シグナル・被り選外は除く・旧C/旧Fと確度なしも除く）。"));
+  if (!ok.length) return React.createElement("div", null, head, React.createElement("div", { style: { color: "#bbb", textAlign: "center", padding: "16px 0", fontSize: 12 } }, "対象の記録がありません"));
+  var nOk = 0, nFlat = 0, sumMine = 0, sumMax = 0, fixed = {}, bestN = {};
+  K.forEach(function(k) { fixed[k] = 0; bestN[k] = 0; });
+  ok.forEach(function(o) {
+    var x = o.x; if (x.ok) nOk++; if (x.flat) nFlat++;
+    sumMine += x.mine; sumMax += (x.max != null ? x.max : x.mine);
+    K.forEach(function(k) { if (x.vals[k] != null) fixed[k] += x.vals[k]; });
+    if (!x.flat) x.best.forEach(function(k) { bestN[k]++; });
+  });
+  var fixBest = K.slice().sort(function(a, b) { return fixed[b] - fixed[a]; })[0];
+  var kpi = React.createElement("div", { key: "k", style: { display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 8 } },
+    _card("対象", ok.length + "件", "差なし（どの確度でも同額）" + nFlat + "件", "k1"),
+    _card("正解率", React.createElement("span", null, _pct(nOk / ok.length)), "正解 " + nOk + "件・不正解 " + (ok.length - nOk) + "件（差なしを除くと " + _pct((ok.length - nFlat) ? (nOk - nFlat) / (ok.length - nFlat) : null) + "）", "k2"),
+    _card("実際の合計 → 毎回正解なら", React.createElement("span", { style: { display: "flex", gap: 6, flexWrap: "wrap", fontSize: 12 } }, _amt(sumMine), "→", _amt(sumMax)), React.createElement("span", null, "取りこぼし ", _amt(sumMax - sumMine)), "k3"),
+    _card("1つの確度に決めていたら", React.createElement("span", { style: { display: "flex", gap: 6, alignItems: "center" } }, _badge(fixBest), _amt(fixed[fixBest])), "いちばん良い確度（下の表）", "k4"));
+  var _th = function(t, al) { return React.createElement("th", { style: { padding: "4px 6px", fontSize: 10, color: "#9A9186", fontWeight: 700, borderBottom: "1px solid #E4DFD7", whiteSpace: "nowrap", textAlign: al || "right" } }, t); };
+  var _td = function(c, st) { return React.createElement("td", { style: Object.assign({ padding: "4px 6px", fontSize: 11, textAlign: "right", whiteSpace: "nowrap", borderTop: "1px solid #f0ede8", fontVariantNumeric: "tabular-nums" }, st || {}) }, c); };
+  // 表1：選んだ確度ごとの採点
+  var t1 = React.createElement("div", { key: "t1", style: { marginBottom: 10 } },
+    React.createElement("div", { style: { fontSize: 11.5, fontWeight: 800, color: "#1A1714", marginBottom: 4 } }, "📝 選んだ確度ごとの採点"),
+    React.createElement("div", { style: { overflowX: "auto" } },
+      React.createElement("table", { style: { borderCollapse: "collapse", width: "100%" } },
+        React.createElement("thead", null, React.createElement("tr", null, _th("選んだ確度", "left"), _th("件数"), _th("正解"), _th("正解率"), _th("実際の合計"), _th("毎回正解なら"), _th("取りこぼし"), _th("正解だった確度（差なしを除く）", "left"))),
+        React.createElement("tbody", null, K.map(function(k) {
+          var g = ok.filter(function(o) { return o.x.kd === k; });
+          if (!g.length) return null;
+          var n = 0, sm = 0, sx = 0, cnt = {}; K.forEach(function(q) { cnt[q] = 0; });
+          g.forEach(function(o) { if (o.x.ok) n++; sm += o.x.mine; sx += o.x.max; if (!o.x.flat) o.x.best.forEach(function(q) { cnt[q]++; }); });
+          return React.createElement("tr", { key: k },
+            _td(_badge(k), { textAlign: "left" }), _td(g.length + "件"), _td(n + "件"), _td(_pct(n / g.length)), _td(_amt(sm)), _td(_amt(sx)), _td(_amt(sx - sm)),
+            _td(React.createElement("span", { style: { display: "inline-flex", gap: 6, flexWrap: "wrap" } }, K.filter(function(q) { return cnt[q]; }).map(function(q) { return React.createElement("span", { key: q, style: { display: "inline-flex", gap: 2, alignItems: "center", fontWeight: q === k ? 800 : 600 } }, _badge(q, true), cnt[q]); })), { textAlign: "left" }));
+        })))));
+  // 表2：全部この確度だったら
+  var t2 = React.createElement("div", { key: "t2", style: { marginBottom: 10 } },
+    React.createElement("div", { style: { fontSize: 11.5, fontWeight: 800, color: "#1A1714", marginBottom: 4 } }, "🔁 全部この確度で入っていたら"),
+    React.createElement("div", { style: { overflowX: "auto" } },
+      React.createElement("table", { style: { borderCollapse: "collapse", width: "100%" } },
+        React.createElement("thead", null, React.createElement("tr", null, _th("確度", "left"), _th("合計"), _th("1件平均"), _th("勝ち/負け"), _th("最大負け(1件)"), _th("正解になった回数"))),
+        React.createElement("tbody", null, K.map(function(k) {
+          var w = 0, l = 0, ml = null; ok.forEach(function(o) { var v = o.x.vals[k]; if (v == null) return; if (v > 0) w++; else if (v < 0) l++; if (ml == null || v < ml) ml = v; });
+          return React.createElement("tr", { key: k, style: k === fixBest ? { background: "#FFFBEB" } : null },
+            _td(React.createElement("span", null, _badge(k), k === fixBest ? React.createElement("span", { style: { color: "#B45309", marginLeft: 4 } }, "★") : null), { textAlign: "left" }),
+            _td(_amt(fixed[k])), _td(_amt(fixed[k] / ok.length)), _td(w + "/" + l), _td(_amt(ml)), _td(bestN[k] + "回"));
+        })))),
+    React.createElement("div", { style: { fontSize: 9.5, color: "#A79E92", marginTop: 3 } }, "★＝合計が最大。正解になった回数は差なしの記録を除く（同額で並んだときはどちらにも数える）。"));
+  // 記録ごと
+  var xOf = function(r) { for (var i = 0; i < ok.length; i++) if (ok[i].r === r) return ok[i].x; return null; };
+  var FIL = [["ng", "不正解"], ["ok", "正解（差なし除く）"], ["flat", "差なし"]];
+  var fOf = function(x) { return x.flat ? "flat" : x.ok ? "ok" : "ng"; };
+  var fN = { ng: 0, ok: 0, flat: 0 }; ok.forEach(function(o) { fN[fOf(o.x)]++; });
+  var listRecs = ok.filter(function(o) { return fil === "all" || fOf(o.x) === fil; }).map(function(o) { return o.r; });
+  var _xth = function(t) { return React.createElement("th", { style: { padding: "5px 4px", fontWeight: 700, borderBottom: "1px solid #E4DFD7", whiteSpace: "nowrap", textAlign: "center", width: "1%", fontSize: 10, color: "#0F766E", background: "#F0FDFA" } }, t); };
+  var _xtd = function(c, st) { return React.createElement("td", { style: Object.assign({ padding: "4px 4px", textAlign: "center", fontSize: 11, whiteSpace: "nowrap", borderTop: "1px solid #f0ede8", fontVariantNumeric: "tabular-nums", background: "#F7FEFC" }, st || {}) }, c); };
+  var extra = { at: 10, head: [_xth("採点")].concat(K.map(function(k) { return _xth(_kdLbl(k)); })).concat([_xth("取りこぼし")]), cells: function(r) {
+    var x = xOf(r); if (!x) return [_xtd("—")].concat(K.map(function() { return _xtd("—"); })).concat([_xtd("—")]);
+    var mark = x.flat ? React.createElement("span", { style: { color: "#78716C", fontWeight: 700 } }, "差なし") : x.ok ? React.createElement("span", { style: { color: "#C0392B", fontWeight: 800 } }, "○ 正解") : React.createElement("span", { style: { color: "#1E8449", fontWeight: 800 } }, "× 不正解");
+    return [_xtd(mark)].concat(K.map(function(k) {
+      var isB = !x.flat && x.best.indexOf(k) >= 0, isM = k === x.kd;
+      return _xtd(_amt(x.vals[k]), { background: isB ? "#FEF3C7" : "#F7FEFC", outline: isM ? "2px solid " + _KAKUDO_COL[k].bd : null, outlineOffset: -2 });
+    })).concat([_xtd(x.diff ? _amt(-x.diff) : React.createElement("span", { style: { color: "#A8A29E" } }, "0円"))]);
+  } };
+  var list = React.createElement("div", { key: "l" },
+    React.createElement("div", { style: { display: "flex", gap: 5, flexWrap: "wrap", alignItems: "center", marginBottom: 6 } },
+      React.createElement("span", { style: { fontSize: 11.5, fontWeight: 800, color: "#1A1714", marginRight: 4 } }, "📋 記録ごと"),
+      _pill(fil === "all", "全て " + ok.length, function() { setFil("all"); }, "f_all"),
+      FIL.map(function(o) { return _pill(fil === o[0], o[1] + " " + fN[o[0]], function() { setFil(o[0]); }, "f_" + o[0]); })),
+    React.createElement("div", { style: { fontSize: 9.5, color: "#A79E92", marginBottom: 4 } }, "黄色＝正解の確度・枠＝選んだ確度・取りこぼし＝正解の確度との差"),
+    listRecs.length ? (props.recTable ? props.recTable(listRecs, extra) : React.createElement("div", { style: { fontSize: 11, color: "#475569" } }, listRecs.length + "件")) : React.createElement("div", { style: { color: "#bbb", fontSize: 11 } }, "該当なし"));
+  return React.createElement("div", null, head, kpi, t1, t2, list);
+}
 // ===== 比べる分析の共通の見た目 2026-11-24（ユーザー要望「レイアウトが見づらい・表などで端的に」）=====
 // 🎯 確定待ち vs 直上VAP／⏭ 次の足／⏸ 終値で入る vs 待つ の3つで使う。説明は「ⓘ 説明」でたたむ・比較は1つの表（行＝指標・列＝やり方・良い方に★）・記録ごとも表（良い方のセルを濃く）。
 //   p: title, desc, filt, modes[[key, 見出し, 色]], aggs{key: _ceTopAgg形式}, best, ok[{r,x}], valOf(x,key), subOf(x,key), filledLbl, info{head, cell(x)}|null, hitLine, note, diff[keyA,keyB]|null
@@ -8668,7 +8763,7 @@ function EntryLogViewBody(_ref_elv2, legacy, setLegacy) {
   // 未達タブのバッジ件数は、選択中シグナルの母数で数える（シグナル軸の下で _missCnt を定義 2026-07-01）。
   // 記録帳のサブタブ集合は表示中ピルで出し分け: 全銘柄合算「💰損益」は集計/期間のみ・各銘柄タブはフル分析タブ＋未達（銘柄別＝全項目を分析する方針）。2026-06-22
   var _tabs = _isAllStock
-    ? [["sum", "📊 集計"], ["prov", "🌱 仮シグナル"], ["bigav", "危機一髪"], ["ce", "⏳ 5分確定待ち"]].concat(legacy ? [] : [["alpha", "📐 VAP値"], ["rn", "🔢 RN補正"], ["eq", "🟰 指値同値"]]).concat([["mw", "📅 月間・週間"], ["sim", "🧮 シミュ"], ["proj", "📈 損益推移シミュレーター"]])   // 2026-07-20f 全銘柄一括シミュを期間の右に新設（ユーザー要望）。2026-08-05 損益推移シミュレーター（app-09.js）をシミュの右に追加。2026-08-12 「📆 期間」(view:"period")を「📅 月間・週間」(view:"mw")へ作り替え（ユーザー要望＝期間タブは使っていないので廃止し、その場所に月間/週間の分析テーブルを置く）
+    ? [["sum", "📊 集計"], ["prov", "🌱 仮シグナル"], ["bigav", "危機一髪"], ["kdsc", "🎚 確度採点"], ["ce", "⏳ 5分確定待ち"]].concat(legacy ? [] : [["alpha", "📐 VAP値"], ["rn", "🔢 RN補正"], ["eq", "🟰 指値同値"]]).concat([["mw", "📅 月間・週間"], ["sim", "🧮 シミュ"], ["proj", "📈 損益推移シミュレーター"]])   // 2026-07-20f 全銘柄一括シミュを期間の右に新設（ユーザー要望）。2026-08-05 損益推移シミュレーター（app-09.js）をシミュの右に追加。2026-08-12 「📆 期間」(view:"period")を「📅 月間・週間」(view:"mw")へ作り替え（ユーザー要望＝期間タブは使っていないので廃止し、その場所に月間/週間の分析テーブルを置く）
     : [["sum", "📊 集計"], ["alpha", legacy ? "📐 α値" : "📐 VAP値"], ["miss", "❌ 未達"], ["mw", "📅 月間・週間"], ["deep", "🔬 深掘り"], ["sim", "🧮 シミュ"]];
   // 2026-09-02 「🩹 補正要否」タブを撤去＝対象シグナル（既定「底つきライン」・_SPN_DEFAULT_SIGNALS）のタブ内へ移設（ユーザー指示「この補正は底つきラインでしか使わない」）。
   var _SIG_TABS = (legacy ? [] : [["vap", "📐 VAP値"]]).concat((legacy ? [["band", "💴 株価帯別"]] : []).concat(legacy ? [["uki", "⚡ 浮き足"], ["rn", "🔢 RN加算"]] : []));   // 2026-10-05 VAP枠に浮き足・RN加算は無い＝タブごと出さない。 2026-10-04 📐VAP値（シグナル別比較）を先頭に追加（8/20以降の枠のみ）。 2026-08-20b 「📥 確定待ち」はここに一度置いたが、ユーザー決定で💰損益タブ（_tabsの全銘柄側）へ移設した。   // 2026-08-18 %テーブル撤去にともない「⚡ 浮き足%」→「⚡ 浮き足」へ改称（中身は円建ての最適化表・記録一覧・🔁応用α換算）。   // 📡シグナル総合のサブタブ 2026-07-12（時間帯/曜日は2026-07-16撤去＝ユーザー不要）。RN→RN加算改名 2026-07-19。株価帯別を浮き足%の左へ移設 2026-07-22i（旧・全銘柄集計の分析軸トグルから移動）。損切りを株価帯別の右に追加 2026-07-27（銘柄別タブの🛑損切りは存続＝両方で見る・全銘柄側は株価帯で区切る＝円建ての損切り値を銘柄横断で混ぜても意味が壊れないように）
@@ -11274,6 +11369,10 @@ function EntryLogViewBody(_ref_elv2, legacy, setLegacy) {
     // 🛡 危機一髪 2026-11-29。母数＝画面上部の期間選択の全記録（v2）。スルー・選定外・仮・被り選外も含め、表の中で分けて数える。
     var _baRecs = filtered.filter(function(r) { return r && r.signal && _epIsV2(r.signal); });
     _tabBody = _cardify([_elCard(React.createElement(_ElBigAvoidBoard, { recs: _baRecs, data: data, save: save, recTable: function(rs, pf) { return _recTable(rs, "full", pf || "bigav_"); } }))]);
+  } else if (view === "kdsc" && _isAllStock) {
+    // 🎚 確度採点 2026-12-10。母数＝⏳と同じ（合計損益と同じ線引き）＋スルー除く。本体は _ElKdScoreSection（計算は app-05 _elKdScoreVals）。
+    var _kdRecs = v2recs.filter(function(r) { return r && r.signal && r.signal.passThrough !== true && !_isDataOnly(data, r) && !_elIsProvisional(r.signal) && _elAmtRecOk(r) && !_elCollExcluded(data, r, _collScope); });
+    _tabBody = _cardify([_elCard(React.createElement(_ElKdScoreSection, { recs: _kdRecs, data: data, recTable: function(rs, ex) { return _recTable(rs, "full", "kdsc_", null, null, ex); } }))]);
   } else if (view === "prov" && _isAllStock) {
     // 🌱 仮シグナル 2026-11-26（ユーザー指示「仮シグナルの場所がおかしい」→📊集計から専用タブへ）。中身は従来の _provMonSection（母数＝画面上部の期間選択）。
     var _pvEl = _provMonSection(filtered);
@@ -11394,11 +11493,11 @@ function EntryLogViewBody(_ref_elv2, legacy, setLegacy) {
       sinceOnly ? React.createElement("div", { style: { fontSize: 9, color: "#0F6E56", marginTop: 4, lineHeight: 1.45 } },
         "※ 分析の母数だけを" + _EL_SINCE_LBL + "に絞っています（シグナルの件数・推奨α・シミュも追随）。上の銘柄ピルの件数と💰損益の集計表は全期間のままなので数が食い違って見えます。期間の指定と併用すると両方の条件で絞られます。") : null) : null,
     React.createElement("div", { style: { display: "flex", gap: 6, overflowX: "auto", padding: "2px 0 6px", marginBottom: 6 } },
-      React.createElement("button", { key: "__allbtn__", onClick: function() { setStockFil(_ALL_STOCK); setExpKey(null); setSelDate(null); setSelSig(null); setFloatSub("other"); setDetScopes({}); setPerExp(null); setAddAlphaFil("all"); setDetTagMode("sig"); setSelDetTag(null); if (view !== "sum" && view !== "mw" && view !== "sim" && view !== "proj" && view !== "ce" && view !== "rn" && view !== "prov" && view !== "bigav") setView("sum"); },   // 2026-07-20h "sim"を追加＝全銘柄タブに🧮シミュを新設(07-20f)した際にこのガードを更新し忘れ、銘柄タブでシミュを開いてから💰損益を押すと集計へ飛ばされて新タブに入れなかった。2026-08-06B "proj"（📈損益推移シミュレーター 2026-08-05）で**まったく同じ更新漏れを再発**させていたので追加。⚠️_tabs(5997)の全銘柄タブに項目を足したら必ずこの許可リストも足すこと
+      React.createElement("button", { key: "__allbtn__", onClick: function() { setStockFil(_ALL_STOCK); setExpKey(null); setSelDate(null); setSelSig(null); setFloatSub("other"); setDetScopes({}); setPerExp(null); setAddAlphaFil("all"); setDetTagMode("sig"); setSelDetTag(null); if (view !== "sum" && view !== "mw" && view !== "sim" && view !== "proj" && view !== "ce" && view !== "rn" && view !== "prov" && view !== "bigav" && view !== "kdsc") setView("sum"); },   // 2026-07-20h "sim"を追加＝全銘柄タブに🧮シミュを新設(07-20f)した際にこのガードを更新し忘れ、銘柄タブでシミュを開いてから💰損益を押すと集計へ飛ばされて新タブに入れなかった。2026-08-06B "proj"（📈損益推移シミュレーター 2026-08-05）で**まったく同じ更新漏れを再発**させていたので追加。⚠️_tabs(5997)の全銘柄タブに項目を足したら必ずこの許可リストも足すこと
         style: { flexShrink: 0, padding: "6px 15px", fontSize: 12, fontWeight: 800, borderRadius: 15, cursor: "pointer", whiteSpace: "nowrap",
           border: "1px solid " + (_isAllStock ? "#1A1714" : "#E0DAD1"), background: _isAllStock ? "#1A1714" : "#fff", color: _isAllStock ? "#fff" : "#6B6459" } },
         "💰 損益 (" + _periodRecs.length + ")"),
-      React.createElement("button", { key: "__sigtotalbtn__", onClick: function() { setStockFil(_SIG_TOTAL); setExpKey(null); setSelDate(null); setSelSig(null); setFloatSub("other"); setDetScopes({}); setPerExp(null); setAddAlphaFil("all"); setDetTagMode("sig"); setSelDetTag(null); if (view === "proj" || view === "ce" || view === "rn" || view === "prov" || view === "bigav") setView("sum"); },   // 2026-08-06B 銘柄ピルと同じ理由で proj から抜ける（2026-08-20b ce＝📥確定待ちも全銘柄タブ専用なので同じ扱い）（📡シグナル総合でも _isAllStock は false）
+      React.createElement("button", { key: "__sigtotalbtn__", onClick: function() { setStockFil(_SIG_TOTAL); setExpKey(null); setSelDate(null); setSelSig(null); setFloatSub("other"); setDetScopes({}); setPerExp(null); setAddAlphaFil("all"); setDetTagMode("sig"); setSelDetTag(null); if (view === "proj" || view === "ce" || view === "rn" || view === "prov" || view === "bigav" || view === "kdsc") setView("sum"); },   // 2026-08-06B 銘柄ピルと同じ理由で proj から抜ける（2026-08-20b ce＝📥確定待ちも全銘柄タブ専用なので同じ扱い）（📡シグナル総合でも _isAllStock は false）
         style: { flexShrink: 0, padding: "6px 13px", fontSize: 12, fontWeight: 800, borderRadius: 15, cursor: "pointer", whiteSpace: "nowrap",
           border: "1px solid " + (_isSigTotal ? "#0F766E" : "#E0DAD1"), background: _isSigTotal ? "#0F766E" : "#fff", color: _isSigTotal ? "#fff" : "#6B6459" } },
         "📡 シグナル総合"),
@@ -11407,7 +11506,7 @@ function EntryLogViewBody(_ref_elv2, legacy, setLegacy) {
         // 2026-08-06B ⚠️`proj`（📈損益推移シミュレーター）は全銘柄タブ専用（本文の分岐は `view==="proj" && _isAllStock` だけ）。
         //   銘柄を選ぶと _isAllStock が false になり、if/elseチェーンに最終elseが無いので _tabBody が undefined ＝
         //   **本文が丸ごと真っ白**になっていた（タブ行にも proj が出ないのでどこも選択されていない状態）。集計へ戻す。
-        return React.createElement("button", { key: s, onClick: function() { setStockFil(s); setExpKey(null); setSelDate(null); setSelSig(null); setFloatSub("other"); setDetScopes({}); setPerExp(null); setDetTagMode("sig"); setSelDetTag(null); if (view === "proj" || view === "ce" || view === "rn" || view === "prov" || view === "bigav") setView("sum"); },
+        return React.createElement("button", { key: s, onClick: function() { setStockFil(s); setExpKey(null); setSelDate(null); setSelSig(null); setFloatSub("other"); setDetScopes({}); setPerExp(null); setDetTagMode("sig"); setSelDetTag(null); if (view === "proj" || view === "ce" || view === "rn" || view === "prov" || view === "bigav" || view === "kdsc") setView("sum"); },
           style: { flexShrink: 0, padding: "6px 13px", fontSize: 12, fontWeight: 800, borderRadius: 15, cursor: "pointer", whiteSpace: "nowrap",
             border: "1px solid " + (on ? "#9A3412" : "#E0DAD1"), background: on ? "#9A3412" : "#fff", color: on ? "#fff" : "#6B6459" } },
           _stkLbl(s) + " (" + (_cntByStock[s] || 0) + ")");

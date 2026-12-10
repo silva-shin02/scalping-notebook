@@ -4916,6 +4916,52 @@ function _kdReassign(save, data, stock, date, id, nk) {
     return Object.assign({}, prev, { charts: charts });
   });
 }
+// ===== 🎚 確度採点 2026-12-10（ユーザー指示「そもそもその確度で正解だったのか」）=====
+//   同じ記録を A+・A−・B+・B−・C で入っていたらの想定損益（1000株換算・各確度の株数のまま＝A−は株数の初期値）を出し、いちばん良い確度＝正解。
+//   選んだ確度は記録そのまま（表の想定損益と同じ）。ほかの確度は _kdReassign と同じ付け直し（割合・株数・②の＋〇円は設定の初期値）。
+//   Cの②③は記録に無ければ ②＝直上VAP（無ければ基準ライン+10円）・③＝②+10円。×宣言・見送りの扱いは記録のまま（×見送りは0円）。
+var _KD_SC_KEYS = ["A", "E", "B", "D", "G"];
+var _EL_KDSC_CACHE = (typeof WeakMap !== "undefined") ? new WeakMap() : null;
+function _kdAltSig(data, x, nk) {
+  var o = Object.assign({}, x, { kakudo: nk, passThrough: undefined });
+  if (nk === "A") { o.ceOn = false; o.dShares = null; o.bRatio = null; }
+  else if (nk === "E") { o.ceOn = false; o.dShares = _dSharesDef(data); o.bRatio = null; }
+  else if (nk === "B") { o.ceOn = true; o.bRatio = _bRatioDef(data, "B"); o.dShares = null; }
+  else if (nk === "D") { o.ceOn = true; o.bRatio = _bRatioDef(data, "D"); o.dShares = null; if (!_ce2IsTop(o) && o.ce2Off == null) o.ce2Off = _ce2OffDef(data); }
+  else if (nk === "G") {
+    o.ceOn = false; o.dShares = null; o.bRatio = null;
+    var lv = Number(o.levelPrice);
+    if (o.g2Px == null || o.g2Px === "") o.g2Px = (o.ceTopPx != null && o.ceTopPx !== "") ? Number(o.ceTopPx) : (!isNaN(lv) ? lv + 10 : null);
+    if ((o.g3Px == null || o.g3Px === "") && o.g2Px != null && !isNaN(Number(o.g2Px))) o.g3Px = Number(o.g2Px) + 10;
+  }
+  return o;
+}
+function _elKdScoreVals(data, sig) {   // → { kd, vals:{A,E,B,D,G}, best:[...], max, mine, ok, diff } ／ 対象外は null
+  if (!sig || typeof sig !== "object") return null;
+  var c = _EL_KDSC_CACHE ? _EL_KDSC_CACHE.get(sig) : null;
+  if (c && c.d === data) return c.v;
+  var out = null;
+  try {
+    var s = _compatSignal(sig), kd = _kakudoOf(s);
+    if (kd && _KD_SC_KEYS.indexOf(kd) >= 0 && s.passThrough !== true && _epIsV2(s)) {
+      var a = _epOwnAlpha(s);
+      if (a != null && !isNaN(Number(a))) {
+        var vals = {};
+        _KD_SC_KEYS.forEach(function(k) {
+          var x = k === kd ? s : _kdAltSig(data, s, k), v = null;
+          try { if (_epIsXSkip(x, a)) v = 0; else { var p = _elHoldFinalParts(x, a, Infinity); v = (p && p.main != null) ? Math.round(p.main) : 0; } } catch (e2) { v = null; }
+          vals[k] = v;
+        });
+        var mx = null; _KD_SC_KEYS.forEach(function(k) { if (vals[k] != null && (mx == null || vals[k] > mx)) mx = vals[k]; });
+        var best = _KD_SC_KEYS.filter(function(k) { return vals[k] != null && mx != null && vals[k] >= mx - 0.5; });
+        var mine = vals[kd];
+        out = { kd: kd, vals: vals, best: best, max: mx, mine: mine, ok: best.indexOf(kd) >= 0, diff: (mx != null && mine != null) ? mx - mine : null, flat: best.length === _KD_SC_KEYS.length };
+      }
+    }
+  } catch (e) { out = null; }
+  if (_EL_KDSC_CACHE) _EL_KDSC_CACHE.set(sig, { d: data, v: out });
+  return out;
+}
 function _KakudoGuideTable(p) {
   var data = p.data, save = p.save;
   var bR = _bRatioDef(data, "B"), dR = _bRatioDef(data, "D"), eS = _dSharesDef(data), off = _ce2OffDef(data);
