@@ -3464,3 +3464,4 @@ HomeEventFormModal, App
 - 2026-12-10 v811：推奨損切りラインは1円単位（1円未満は切り捨て）。app-05 `_snStopLineEl`。
 - 2026-12-10 v812：A−（保存値 E）の株数を400株に。既存の記録と EPナビの保存EP は一回性 app-01 `_migKakudoE400_1210` で dShares=400（元値 `_dSharesOrig`）・設定 custom.dSharesDef も400・未設定時の初期値 app-05 `_dSharesDef` も400。F（旧F）は触らない。
 - 2026-12-10 v813：表のEライン欄に分割の確度（B+/B−/旧F＝①②・C＝①②③）のEPを全部出し、届かなかったEPは薄く（app-05 `_elLineInner`・不透明度0.35）。⏳→⚖ 分割の割合に「C（3分割）」を追加＝確度Cの記録だけで①②③を1割刻み（36通り）で混ぜた想定損益を比較（app-05 `_elGSplitRow`・app-06 `_ElGSplitSection`・上位10＋今の2:3:5＋最大負けが浅い組・36通りすべての切替・記録ごとは③まで/②まで/①だけで絞り込み）。⚖ の見出し・切替を B+/B−/旧F の新しい名前に。
+- 2026-12-10 v814：分割のEPは上から高い順（買いは③②①・後のEPが①より安い＝売りのときは並べ替えず①が上）。表のEライン欄（app-05 `_elLineInner` の items）・EPナビの早見カード（app-04 `_EpnKakudoCard` の `_legV`）・EPナビ計算フォームのCの欄（`_EpnKakudoBox`）・記録フォームのCの箱（app-05 G の枝の並び）。記録フォームのB+/B−の箱（EP①の箱→EP②の箱）は従来どおり。
