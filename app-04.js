@@ -5548,9 +5548,10 @@ function _EpnKakudoCard(p) {
   var _leg = function(key, lbl, val, w10, col) {
     return React.createElement("div", { key: key, style: { display: "flex", alignItems: "baseline", gap: 6, flexWrap: "wrap", fontWeight: 800, color: col, lineHeight: 1.25 } },
       React.createElement("span", { style: { fontSize: 16, fontVariantNumeric: "tabular-nums" } }, lbl + " " + (val != null ? val + "円" : "確定待ち")),
-      w10 != null ? React.createElement("span", { style: { fontSize: 10.5, fontWeight: 800, color: "#44403C", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" } }, (Math.round(w10 * 10) / 10) + "割・" + Math.round(w10 * 100) + "株") : null);
+      w10 != null ? React.createElement("span", { style: { fontSize: 11.5, fontWeight: 800, color: "#44403C", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" } }, _shTxt(w10)) : null);
   };
   var _px = function(v) { return (v == null || v === "" || isNaN(Number(v))) ? null : Number(v); };
+  var _shTxt = function(w10) { var sh = Math.round(w10 * 100); return (_kdSplit(k) || k === "G") ? sh + "株/全体(1000株)" : sh + "株"; };   // 2026-12-10 割は出さず株数だけ（分割は「〇株/全体(1000株)」）
   var _r10 = function(v) { return Math.round(v * 10) / 10; };
   var rTxt = "";
   if (_kdBLike(k)) {
@@ -5573,7 +5574,7 @@ function _EpnKakudoCard(p) {
     rows.push(tp2 != null ? _leg("2", "EP②", _fin(tp2), (100 - w) / 10, c.fg)
       : React.createElement("div", { key: "2", style: { display: "flex", alignItems: "baseline", gap: 6, flexWrap: "wrap", fontWeight: 800, color: c.fg, lineHeight: 1.25 } },
           React.createElement("span", { style: { fontSize: 16 } }, "EP② ①＋" + (off2 != null ? off2 : "—") + "円"),
-          React.createElement("span", { style: { fontSize: 10.5, color: "#44403C", whiteSpace: "nowrap" } }, _r10((100 - w) / 10) + "割・" + Math.round((100 - w) * 10) + "株")));
+          React.createElement("span", { style: { fontSize: 11.5, color: "#44403C", whiteSpace: "nowrap" } }, _shTxt((100 - w) / 10))));
   } else if (k === "E") {
     rTxt = _dSharesOf(e) + "株";
     rows.push(_leg("1", "EP①", e.ep, _dSharesOf(e) / 100, c.fg));
@@ -5583,10 +5584,12 @@ function _EpnKakudoCard(p) {
   var _open = kdOpen || !k;
   return React.createElement("div", { style: { marginTop: 2, display: "flex", flexDirection: "column", gap: 2, opacity: p.done ? 0.6 : 1 } },
     React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" } },
+      p.lead || null,   // 2026-12-10 基準ラインの右に確度
+      React.createElement("span", { style: { display: "inline-flex", alignItems: "center", gap: 5, whiteSpace: "nowrap", marginLeft: p.lead ? 4 : 0 } },   // 確度・札・割合はひとかたまりで折り返す
       React.createElement("span", { style: { fontSize: 10, fontWeight: 800, color: "#78716C" } }, "確度"),
       (k && !kdOpen) ? React.createElement("button", { type: "button", onClick: function(ev) { ev.stopPropagation(); setKdOpen(true); }, title: "押すと確度を切り替えられます",
           style: { padding: "1px 8px", fontSize: 12, fontWeight: 800, color: c.fg, background: c.bg, border: "1px solid " + c.bd, borderRadius: 4, cursor: "pointer", minHeight: IS_TOUCH ? 26 : 20 } }, _kdLbl(k)) : null,
-      (k && !kdOpen && rTxt) ? React.createElement("span", { style: { fontSize: 11.5, fontWeight: 800, color: "#44403C", fontVariantNumeric: "tabular-nums" } }, rTxt) : null,
+      (k && !kdOpen && rTxt) ? React.createElement("span", { style: { fontSize: 11.5, fontWeight: 800, color: "#44403C", fontVariantNumeric: "tabular-nums" } }, rTxt) : null),
       _open ? React.createElement(_KakudoSeg, { value: k, small: true, only: _EPN_KD_ONLY, onChange: function(nk) { var patch = { kakudo: nk === k ? null : nk }; if (nk === "B" && k !== "B") patch.bRatio = p.def; if (nk === "D" && k !== "D") patch.bRatio = (p.dRDef != null ? p.dRDef : 50); if (nk === "F" && k !== "F") patch.bRatio = (p.fRDef != null ? p.fRDef : 50); if (_kdShares(nk) && e.dShares == null) patch.dShares = p.dDef || 200; if (nk === "F" && k !== "F") patch.dShares = Math.max(100, Math.min(1000, (p.fRDef != null ? p.fRDef : 50) * 10)); if (nk === "G" && k !== "G" && e.level != null && e.level !== "" && !isNaN(Number(e.level))) { if (e.g2Px == null) patch.g2Px = Math.round((Number(e.level) + 10) * 100) / 100; if (e.g3Px == null) patch.g3Px = Math.round(((patch.g2Px != null ? patch.g2Px : Number(e.g2Px)) + 10) * 100) / 100; } setKdOpen(false); p.onSet(patch); } }) : null,
       (k && kdOpen) ? React.createElement("button", { type: "button", onClick: function(ev) { ev.stopPropagation(); setKdOpen(false); }, style: { padding: "0 6px", fontSize: 10, fontWeight: 800, color: "#78716C", background: "#fff", border: "1px solid #D6D3D1", borderRadius: 4, cursor: "pointer", minHeight: IS_TOUCH ? 24 : 18 } }, "閉じる") : null),
     rows);
@@ -5812,7 +5815,7 @@ function EpNaviPanel(_refEPN) {
     var epColor = isDone ? C.main : (_applied ? "#B91C1C" : "#1D4ED8");   // EP数字の色＝採用α: 基本α=青/応用α=赤（分足に依らず・済=灰）2026-07-24
     var subColor = C.sub;   // 起点行は分足色のまま（EP数字だけでαを示す）2026-07-24
     // 2026-08-07: 列が狭いとバッジの中で「1」「分」が縦に割れていた＝nowrap＋flexShrink:0で必ず横一列に。
-    var mbBadge = (has5 || has1) ? React.createElement("span", { style: { fontSize: 8, fontWeight: 800, borderRadius: 3, padding: "0 3px", marginRight: 3, color: C.bc, background: C.bbg, border: "0.5px solid " + C.bd, whiteSpace: "nowrap", flexShrink: 0 } }, mb.join("・") + "分") : null;
+    var mbBadge = (has5 || has1) ? React.createElement("span", { style: { fontSize: 12, fontWeight: 800, borderRadius: 4, padding: "0 5px", marginRight: 4, color: C.bc, background: C.bbg, border: "0.5px solid " + C.bd, whiteSpace: "nowrap", flexShrink: 0 } }, mb.join("・") + "分") : null;
     var _isEditingThis = _editingMap[st] === e.id;
     var _cand = (custom.sigDetails2 || {})[e.tag] || {};
     var _candK = Array.isArray(custom.sigKitenList) && _elKitenKey(custom, e.tag) === "k" ? custom.sigKitenList.slice() : (Array.isArray(_cand.k) ? _cand.k.slice() : []);   // 起点は全シグナル共通 2026-10-29e
@@ -5834,30 +5837,29 @@ function EpNaviPanel(_refEPN) {
     return React.createElement("div", { key: e.id, style: { border: "1px solid " + C.bd, borderRadius: 6, padding: "5px 7px", background: C.bg, marginBottom: 5, opacity: isDone ? 0.72 : 1 } },
       React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 4 } },
         React.createElement("span", { style: { display: "flex", alignItems: "center", minWidth: 0, flex: 1 } }, mbBadge,
-          hasSpecial ? React.createElement("span", { style: { fontSize: 8.5, fontWeight: 800, color: isDone ? "#94A3B8" : "#DC2626", marginLeft: 3 } }, "応") : null),
+          hasSpecial ? React.createElement("span", { style: { fontSize: 12, fontWeight: 800, color: isDone ? "#94A3B8" : "#DC2626", marginLeft: 3 } }, "応") : null),
         React.createElement("span", { style: { display: "flex", alignItems: "center", gap: 3, flexShrink: 0 } },
           _isEditingThis
             ? React.createElement("button", { type: "button", onClick: function(ev) { ev.stopPropagation(); var _api = _formApisRef.current[st]; if (_api && _api.save) _api.save(); }, title: "下の計算フォームで編集中の内容をこのEPに上書き保存",
-                style: { padding: "1px 7px", fontSize: 9.5, fontWeight: 800, lineHeight: 1.5, border: "1.5px solid #B45309", background: "#B45309", color: "#fff", borderRadius: 4, cursor: "pointer", minHeight: IS_TOUCH ? 24 : 18 } }, "💾保存")
+                style: { padding: "2px 9px", fontSize: 12, fontWeight: 800, lineHeight: 1.5, border: "1.5px solid #B45309", background: "#B45309", color: "#fff", borderRadius: 4, cursor: "pointer", minHeight: IS_TOUCH ? 30 : 23 } }, "💾保存")
             : React.createElement("button", { type: "button", onClick: function(ev) { ev.stopPropagation(); var _api = _formApisRef.current[st]; if (_api) { _api.loadForEdit(e); if (_api.focus) _api.focus(); } }, title: "計算フォームに読み込んで全体を編集（基準分足・シグナル・基準ライン・基本α等も）",
-                style: { padding: "1px 6px", fontSize: 9.5, fontWeight: 800, lineHeight: 1.5, border: "1px solid #93C5FD", background: "#EFF6FF", color: "#1D4ED8", borderRadius: 4, cursor: "pointer", minHeight: IS_TOUCH ? 24 : 18 } }, "編集"),
+                style: { padding: "2px 8px", fontSize: 12, fontWeight: 800, lineHeight: 1.5, border: "1px solid #93C5FD", background: "#EFF6FF", color: "#1D4ED8", borderRadius: 4, cursor: "pointer", minHeight: IS_TOUCH ? 30 : 23 } }, "編集"),
           React.createElement("button", { type: "button", onClick: function(ev) { ev.stopPropagation(); onDone(st, e); }, title: isDone ? "済みを解除（未済みに戻して上へ）" : "済みにする（薄い灰色で一番下へ）",
-            style: { padding: "1px 6px", fontSize: 9.5, fontWeight: 800, lineHeight: 1.5, border: isDone ? "1.5px solid #64748B" : "1px solid #CBD5E1", background: isDone ? "#64748B" : "#fff", color: isDone ? "#fff" : "#94A3B8", borderRadius: 4, cursor: "pointer", minHeight: IS_TOUCH ? 24 : 18 } }, "済"),
+            style: { padding: "2px 8px", fontSize: 12, fontWeight: 800, lineHeight: 1.5, border: isDone ? "1.5px solid #64748B" : "1px solid #CBD5E1", background: isDone ? "#64748B" : "#fff", color: isDone ? "#fff" : "#94A3B8", borderRadius: 4, cursor: "pointer", minHeight: IS_TOUCH ? 30 : 23 } }, "済"),
           React.createElement("button", { type: "button", onClick: function(ev) { ev.stopPropagation(); onDel(st, e.id); }, title: armed ? "もう一度タップで削除" : "この保存EPを削除（2タップ確認）",
-            style: { padding: "1px 6px", fontSize: armed ? 9 : 11, fontWeight: 800, lineHeight: 1.5, border: armed ? "1.5px solid #DC2626" : "1px solid " + C.bd, background: armed ? "#DC2626" : "#fff", color: armed ? "#fff" : "#94A3B8", borderRadius: 4, cursor: "pointer", minHeight: IS_TOUCH ? 24 : 18 } }, armed ? "削除?" : "×"))),
+            style: { padding: "2px 8px", fontSize: armed ? 11.5 : 13.5, fontWeight: 800, lineHeight: 1.5, border: armed ? "1.5px solid #DC2626" : "1px solid " + C.bd, background: armed ? "#DC2626" : "#fff", color: armed ? "#fff" : "#94A3B8", borderRadius: 4, cursor: "pointer", minHeight: IS_TOUCH ? 30 : 23 } }, armed ? "削除?" : "×"))),
       // シグナル名は分足バッジと同じ行から独立させて全文表示（2026-08-07）: ボタンと同居していると狭い列で「指標…」と省略されて何のシグナルか分からなかった。長い名前は折り返す。
       e.tag ? React.createElement("div", { style: { fontSize: 14, fontWeight: 700, color: isDone ? "#94A3B8" : "#334155", lineHeight: 1.3, marginTop: 1, wordBreak: "break-all" } }, e.tag,
         ((custom.provSignalTags || []).indexOf(e.tag) >= 0) ? React.createElement("span", { title: "仮シグナル", style: { marginLeft: 4, fontSize: 9.5, fontWeight: 800, color: "#15803D", background: "#DCFCE7", border: "1px solid #86EFAC", borderRadius: 4, padding: "0 4px", verticalAlign: "1px" } }, "仮") : null) : null,
-      React.createElement("div", { style: { display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap", lineHeight: 1.25 } },
+      // 基準ライン（③底抜けを右に同サイズ 2026-07-24）は確度の左へ 2026-12-10
+      React.createElement(_EpnKakudoCard, { lead: React.createElement("span", { style: { display: "inline-flex", alignItems: "baseline", gap: 8, flexWrap: "wrap", lineHeight: 1.25 } },
         React.createElement("span", { style: { fontSize: 16, fontWeight: 800, color: epColor, fontVariantNumeric: "tabular-nums" } }, "基準ライン " + e.ep + "円"),   // 2026-12-10「EP」→「基準ライン」
-        e.b ? React.createElement("span", { style: { fontSize: 16, fontWeight: 700, color: "#475569" } }, e.b) : null),   // ③底抜けをEP価格の右に同サイズで表示（プレーン・底抜けライン欄のみ復活 2026-07-24）
-      React.createElement(_EpnKakudoCard, { e: e, vap: _vapWorld(date), def: _bRatioDef({ custom: custom }), dRDef: _bRatioDef({ custom: custom }, "D"), fRDef: _bRatioDef({ custom: custom }, "F"), dDef: _dSharesDef({ custom: custom }), done: isDone, onSet: function(patch) { _epnPut(save, date, st, Object.assign({}, e, patch)); } }),   // エントリー確度 2026-11-20
+        e.b ? React.createElement("span", { style: { fontSize: 16, fontWeight: 700, color: "#475569" } }, e.b) : null), e: e, vap: _vapWorld(date), def: _bRatioDef({ custom: custom }), dRDef: _bRatioDef({ custom: custom }, "D"), fRDef: _bRatioDef({ custom: custom }, "F"), dDef: _dSharesDef({ custom: custom }), done: isDone, onSet: function(patch) { _epnPut(save, date, st, Object.assign({}, e, patch)); } }),   // エントリー確度 2026-11-20
       // VAP日(8/20以降)は「起点＋VAP n（読m・補正）」2026-10-20（α・基本/応用の内訳は無い）
       // RN補正 2026-11-12: EPがちょうどRNで、設定（記録帳 💰損益 → 🔢 RN補正）に補正があれば、補正後のEPを表示（保存EPは変えない）。
       (function() { if (!_vapWorld(date) || typeof _rnTierOfPrice !== "function") return null; var _t = _rnTierOfPrice(e.ep), _k = _t ? _rnAdjSetting({ custom: custom }, _t) : 0; if (!_k) return null;
         return React.createElement("div", { title: "EPが" + _rnTierLabel(_t) + "のときのRN補正（記録の新規フォームでも自動で足されます）", style: { fontSize: 11, fontWeight: 800, color: "#1D4ED8" } }, "RN補正" + _rnAdjFmt(_k) + "（" + _rnTierLabel(_t) + "）→ EP " + (Math.round((Number(e.ep) + _k) * 100) / 100) + "円"); })(),
-      _vapWorld(date) ? React.createElement("div", { style: { fontSize: 9, color: subColor } }, "起点" + e.level + "＋VAP" + ((Number(e.base) || 0) + (Number(e.vapAdj) || 0)) + ((Number(e.vapAdj) || 0) ? "（読" + (Number(e.base) || 0) + "・補正" + (e.vapAdj > 0 ? "+" : "") + e.vapAdj + "）" : ""))
-        : React.createElement("div", { style: { fontSize: 9, color: subColor } }, _isUkiCard ? ("起点" + e.level + "＋α" + alphaSum + "（" + bk + "）") : ("起点" + e.level + (e.uki ? "＋浮" + e.uki : "") + "＋α" + (alphaSum - (Number(e.uki) || 0)) + "（" + bk + "）")),
+      // 起点の行は撤去 2026-12-10（ユーザー指示）
       // 基本αの出所行「（本日の採用α値）」「（銘柄全体）」等はユーザー指示で非表示 2026-08-07。保存データ側の e.src は従来どおり記録している（表示だけの撤去＝出したくなればここを戻すだけ）。
       _inlineEditor);
   };
