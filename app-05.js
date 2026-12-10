@@ -4822,7 +4822,7 @@ function _kakudoOf(s) { var k = s && s.kakudo; return (k === "A" || k === "B" ||
 function _kdLbl(k) { var o = _KAKUDO.filter(function(x) { return x[0] === k; })[0]; return o ? o[1] : (k || ""); }   // 表示名（A+/A−/B+/B−/C/旧C/旧F）2026-12-08
 function _kdOld(k) { return k === "C" || k === "F"; }   // 廃止した確度（記録には残る）
 function _dSharesClamp(v) { v = Number(v); if (isNaN(v) || v <= 0) return 200; return Math.max(100, Math.round(v / 100) * 100); }
-function _dSharesDef(data) { var v = data && data.custom ? data.custom.dSharesDef : null; return (v == null || v === "") ? 200 : _dSharesClamp(v); }
+function _dSharesDef(data) { var v = data && data.custom ? data.custom.dSharesDef : null; return (v == null || v === "") ? 400 : _dSharesClamp(v); }
 function _dSharesOf(s) { return (s && s.dShares != null && s.dShares !== "") ? _dSharesClamp(s.dShares) : 200; }
 // Dの株数（100株ずつ）。props: value, onChange(v), def(設定の初期値), onSetDef(v)（この株数を初期値にする）, small
 function _DSharesCtl(p) {
