@@ -7621,18 +7621,18 @@ function _elBSumNode(sp, vertical, big, badge, fs) {
 //   ⚠️株数で実額へ直す所（理論値・按分）は ÷100 → ÷1000（_snShareMul・_kbConvParts）。実現損益の換算額も ×1000（_elPer100Of）。
 var _SN_K = 10, _SN_KSH = 1000, _EL_K_IN = 0;
 var _SN_STOP_ALLOW_YEN = 20000, _SN_STOP_ALLOW_SH = 1000;   // 2026-12-10 損切り上限 15,000円→20,000円（ユーザー指定）
-// 🛑 推奨損切りライン（2026-12-10 全確度・記録フォームとEPナビ共通）：全部の脚が入った前提で、平均建値（株数で加重）＋上限÷合計株数。売りなので建値より上。小数第1位で切り捨て。目安の表示だけ（損益計算には使わない）。
+// 🛑 推奨損切りライン（2026-12-10 全確度・記録フォームとEPナビ共通）：全部の脚が入った前提で、平均建値（株数で加重）＋上限÷合計株数。売りなので建値より上。1円未満は切り捨て。目安の表示だけ（損益計算には使わない）。
 //   legs＝[{a: 値段（lv からの差。lv=0 なら株価そのもの）, sh: 株数, nm: "①"}]。a が null の脚（値段が決まらない＝確定待ちなど）は除いて計算し、その旨を書く。
 function _snStopLineEl(legs, lv, opt) {
   opt = opt || {};
   var ok = (legs || []).filter(function(l) { return l && l.a != null && !isNaN(l.a) && l.sh > 0; });
   if (!ok.length) return null;
   var sh = 0, sum = 0; ok.forEach(function(l) { sh += l.sh; sum += l.a * l.sh; });
-  var per = _SN_STOP_ALLOW_YEN / sh, x = sum / sh + per, xr = Math.floor(x * 10 + 1e-9) / 10;
+  var per = _SN_STOP_ALLOW_YEN / sh, x = sum / sh + per, xr = Math.floor(x + 1e-9);   // 2026-12-10 1円単位（1円未満は切り捨て・ユーザー指定）
   var hasLv = lv != null && !isNaN(lv), px = hasLv ? Math.round((lv + xr) * 100) / 100 : null;
   var drop = (legs || []).filter(function(l) { return ok.indexOf(l) < 0; }).map(function(l) { return l.nm; });
   var note = drop.length ? drop.join("") + "は値段が決まらないので除く" : ok.length > 1 ? "全部入った前提" : "";
-  var tt = "損切り上限 " + _SN_STOP_ALLOW_YEN.toLocaleString() + "円 ÷ 合計" + sh + "株＝" + (Math.round(per * 100) / 100) + "円。平均建値（" + ok.map(function(l) { return l.nm + (hasLv ? Math.round((lv + l.a) * 100) / 100 : l.a) + "円×" + l.sh + "株"; }).join("＋") + "）＋" + (Math.round(per * 100) / 100) + "円＝" + (hasLv ? Math.round((lv + x) * 100) / 100 + "円" : "基準ライン+" + (Math.round(x * 100) / 100) + "円") + "（小数第1位で切り捨て）。目安の表示だけで、損益の計算には使いません。";
+  var tt = "損切り上限 " + _SN_STOP_ALLOW_YEN.toLocaleString() + "円 ÷ 合計" + sh + "株＝" + (Math.round(per * 100) / 100) + "円。平均建値（" + ok.map(function(l) { return l.nm + (hasLv ? Math.round((lv + l.a) * 100) / 100 : l.a) + "円×" + l.sh + "株"; }).join("＋") + "）＋" + (Math.round(per * 100) / 100) + "円＝" + (hasLv ? Math.round((lv + x) * 100) / 100 + "円" : "基準ライン+" + (Math.round(x * 100) / 100) + "円") + "（1円未満は切り捨て）。目安の表示だけで、損益の計算には使いません。";
   return React.createElement("div", { title: tt, style: Object.assign({ display: "flex", alignItems: "baseline", gap: 6, flexWrap: "wrap" }, opt.style || {}) },
     React.createElement("span", { style: { fontSize: opt.small ? 11 : 13, fontWeight: 800, color: "#B91C1C", whiteSpace: "nowrap" } }, "🛑 推奨損切りライン：",
       React.createElement("span", { style: { fontSize: opt.small ? 13 : 15, color: "#991B1B", fontVariantNumeric: "tabular-nums" } }, hasLv ? px + "円" : "基準ライン" + (xr >= 0 ? "+" : "−") + Math.abs(xr) + "円")),
