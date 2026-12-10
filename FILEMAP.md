@@ -3462,3 +3462,4 @@ HomeEventFormModal, App
 - 2026-12-10 v809：カレンダーの日のマスで、全体メモ・アイディア（trades[日付].summaryHtml）がある日は＋の左に📝。押すとポップアップでメモを表示・その場で編集（MemoEditableField）。app-05 Calendar の `memoPop`/`_dayMemoHtml`/`memoPopModal`。
 - 2026-12-10 v810：🛑 推奨損切りライン（全確度・損切り上限 15,000円→20,000円）。全部の脚が入った前提で 平均建値（株数で加重）＋2万円÷合計株数・小数第1位で切り捨て・値段が決まらない脚（確定待ちの②など）は除いて計算。表示「🛑 推奨損切りライン：〇円」。共通部品 app-05 `_snStopLineEl`（`_SN_STOP_ALLOW_YEN`=20000）。記録フォームは確度の箱のいちばん下（A+/A−は基準ライン・VAPの下）、EPナビは計算フォームの確度の箱（`_EpnKakudoBox`）と早見カード（`_EpnKakudoCard`）のEPの下。旧「推奨損切り値（基準ライン+〇円）」は置き換え。
 - 2026-12-10 v811：推奨損切りラインは1円単位（1円未満は切り捨て）。app-05 `_snStopLineEl`。
+- 2026-12-10 v812：A−（保存値 E）の株数を400株に。既存の記録と EPナビの保存EP は一回性 app-01 `_migKakudoE400_1210` で dShares=400（元値 `_dSharesOrig`）・設定 custom.dSharesDef も400・未設定時の初期値 app-05 `_dSharesDef` も400。F（旧F）は触らない。

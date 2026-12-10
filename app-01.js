@@ -1635,6 +1635,19 @@ function migrateData(d) {
       d._migKakudoDE1122 = true;
     } catch(e) { console.warn("[migrateData] kakudoDE1122 error:", e); }
   }
+  // 【一回性 _migKakudoE400_1210・2026-12-10】A−（保存値 E）の株数を400株に（ユーザー指示「既存の記録も」）。記録と EPナビの保存EP の E を dShares=400、設定の初期値 custom.dSharesDef も400。元値は _dSharesOrig に残す。
+  if (!d._migKakudoE400_1210) {
+    try {
+      var _e4N = 0;
+      Object.keys(d.charts || {}).forEach(function(ck) {
+        var c = d.charts[ck]; if (!c) return;
+        ["signals", "epNavi"].forEach(function(f) { if (Array.isArray(c[f])) c[f].forEach(function(x) { if (x && x.kakudo === "E" && Number(x.dShares) !== 400) { if (x._dSharesOrig === undefined) x._dSharesOrig = x.dShares == null ? null : x.dShares; x.dShares = 400; _e4N++; } }); });
+      });
+      d.custom = Object.assign({}, d.custom || {}, { dSharesDef: 400 });
+      if (_e4N) console.log("[migrateData] kakudoE400_1210: A−の株数を400株に " + _e4N + "件");
+      d._migKakudoE400_1210 = true;
+    } catch(e) { console.warn("[migrateData] kakudoE400_1210 error:", e); }
+  }
   // 【一回性 _migKakudoD2Off1122・2026-11-22b】確度Dの②を「株価（ce2TopPx）」から「EP①の約定値より〇円上（ce2Off）」へ（ユーザー指示）。
   //   〇円＝②の株価−①の直上VAP（ceTopPx・無ければ 記録＝基準ライン＋採用VAP／EPナビ＝ep）。0以下になったら10円。記録と EPナビの保存EPの両方。
   if (!d._migKakudoD2Off1122) {
