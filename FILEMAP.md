@@ -3459,3 +3459,4 @@ HomeEventFormModal, App
 - 2026-12-09 v806：🟰 指値同値は最終EPが中RN（…50円）の脚だけ・切替と表（「すべて」の行も）を撤去＝カード2枚（EP①／直上VAPの「同値／脚の数」）と同値の脚の一覧だけ。app-06 `_ElEqSection`（`_EQ_AXES` は未使用で残置）。
 - 2026-12-10 v807：EPナビの早見カードの並びを シグナル名（14px）→基準ライン（旧「EP」）→確度（選んだものだけ＋割合の文字・押すと切替が開く）→EP①→EP②（16px・補足は「〇割・〇株」だけ）に。割合・株数の調整欄はカードから撤去（編集から）。app-04 `_EpnKakudoCard`（kdOpen）・EpNaviPanel のカード。
 - 2026-12-10 v808：早見カードの続き＝分足の札12px・編集/済/×のボタンを一回り大きく・確度を基準ラインの右へ（基準ラインの行は `_EpnKakudoCard` の lead で渡す）・起点の行を撤去・EP①②の補足は株数だけ（分割は「〇株/全体(1000株)」）。app-04 `_EpnKakudoCard`（`_shTxt`）・EpNaviPanel のカード。
+- 2026-12-10 v809：カレンダーの日のマスで、全体メモ・アイディア（trades[日付].summaryHtml）がある日は＋の左に📝。押すとポップアップでメモを表示・その場で編集（MemoEditableField）。app-05 Calendar の `memoPop`/`_dayMemoHtml`/`memoPopModal`。
