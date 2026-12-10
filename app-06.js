@@ -2204,10 +2204,11 @@ function _ElBSplitSection(props) {
   var _uT = useState(0), setTick = _uT[1];
   var _uL = useState(null), load = _uL[0], setLoad = _uL[1];
   var _uF = useState("all"), fil = _uF[0], setFil = _uF[1];
-  var _uM = useState(props.kd === "D" ? "D" : props.kd === "F" ? "F" : "B"), mode = _uM[0], setMode = _uM[1];   // 2026-11-22 B／D の切替（ユーザー決定）・2026-11-25 F を追加
+  var _uM = useState(props.kd === "D" ? "D" : props.kd === "F" ? "F" : props.kd === "G" ? "G" : "B"), mode = _uM[0], setMode = _uM[1];   // 2026-11-22 B／D の切替（ユーザー決定）・2026-11-25 F を追加
   var isD = mode === "D", isF = mode === "F", KIND = isD ? _DSPLIT_KIND : _BSPLIT_KIND;
   var rows = [];
   recs.forEach(function(r) {
+    if (mode === "G") return;   // C は _ElGSplitSection
     if (isF && _kakudoOf(r.signal) !== "F") return;   // F＝Fの記録だけ（株数のまま）2026-11-25
     var a = aiOf(r) || {};
     var x = isD ? _elDSplitRow(r.signal, a.alpha, a.cutLine) : _elBSplitRow(r.signal, a.alpha, a.cutLine, function(k) { return _allCeCaRel(r.signal, r.stock, r.date, k); });
@@ -2254,18 +2255,20 @@ function _ElBSplitSection(props) {
   };
   var modeRow = React.createElement("div", { style: { display: "flex", gap: 5, alignItems: "center", marginBottom: 6 } },
     React.createElement("span", { style: { fontSize: 11, fontWeight: 800, color: "#57534E", marginRight: 2 } }, "確度"),
-    _pill(!isD, "B（①基準ライン＋②確定待ちor直上VAP）", function() { setMode("B"); setFil("all"); }, "m_B"),
-    _pill(isD, "D（①確定待ちor直上VAP＋②EP①より〇円上）", function() { setMode("D"); setFil("all"); }, "m_D"),
-    _pill(isF, "F（①の株数で分割）", function() { setMode("F"); setFil("all"); }, "m_F"));
+    _pill(mode === "B", "B+（①基準ライン＋②確定待ちor直上VAP）", function() { setMode("B"); setFil("all"); }, "m_B"),
+    _pill(isD, "B−（①確定待ちor直上VAP①＋②直上VAP②）", function() { setMode("D"); setFil("all"); }, "m_D"),
+    _pill(mode === "G", "C（3分割）", function() { setMode("G"); setFil("all"); }, "m_G"),
+    _pill(isF, "旧F（①の株数で分割）", function() { setMode("F"); setFil("all"); }, "m_F"));
+  if (mode === "G") return React.createElement(_ElGSplitSection, Object.assign({}, props, { modeRow: modeRow }));   // 2026-12-10 C（3分割）の割合
   var head = isD ? React.createElement("div", { key: "h", style: { marginBottom: 8 } }, modeRow,
-    React.createElement("div", { style: { fontSize: 12.5, fontWeight: 800, color: "#1A1714" } }, "⚖ Dの割合 ― ①確定待ちor直上VAP と②EP①より〇円上 に何:何で分けるか"),
+    React.createElement("div", { style: { fontSize: 12.5, fontWeight: 800, color: "#1A1714" } }, "⚖ B−の割合 ― ①確定待ちor直上VAP① と②直上VAP②（またはEP①の約定値＋〇円）に何:何で分けるか"),
     React.createElement("div", { style: { fontSize: 10, color: "#78716C", marginTop: 3, lineHeight: 1.6 } },
       "対象＝確度Dの記録だけです（それより前の記録には②の決まりが無いため）。各記録で「①だけで入った想定損益」と「②だけで入った想定損益」（直上VAP②に指値・①が入った足から（①が終値で入ったときは次の足から）①を持っている間に届いたらその値で約定・①の約定値以下なら入らない・届かなければ0円）を出し、割合で混ぜて合計しました。"))
   : isF ? React.createElement("div", { key: "h", style: { marginBottom: 8 } }, modeRow,
-    React.createElement("div", { style: { fontSize: 12.5, fontWeight: 800, color: "#1A1714" } }, "⚖ Fの割合 ― ①基準ライン（α値）と②確定待ちor直上VAP に何:何で分けるか（①の株数で決める・合計1000株）"),
+    React.createElement("div", { style: { fontSize: 12.5, fontWeight: 800, color: "#1A1714" } }, "⚖ 旧Fの割合 ― ①基準ライン（α値）と②確定待ちor直上VAP に何:何で分けるか（①の株数で決める・合計1000株）"),
     React.createElement("div", { style: { fontSize: 10, color: "#78716C", marginTop: 3, lineHeight: 1.6 } }, "対象＝確度Fの記録だけです。入り方はBと同じで、合計はAと同じ1000株。記録の割合はEP①の株数で決まります（200株＝2:8）。ここで決める初期値は新しいFの記録のEP①の株数（割合×100株）になります。"))
   : React.createElement("div", { key: "h", style: { marginBottom: 8 } }, modeRow,
-    React.createElement("div", { style: { fontSize: 12.5, fontWeight: 800, color: "#1A1714" } }, "⚖ Bの割合 ― ①基準ライン（α値）と②確定待ちor直上VAP に何:何で分けるか"),
+    React.createElement("div", { style: { fontSize: 12.5, fontWeight: 800, color: "#1A1714" } }, "⚖ B+の割合 ― ①基準ライン（α値）と②確定待ちor直上VAP に何:何で分けるか"),
     React.createElement("div", { style: { fontSize: 10, color: "#78716C", marginTop: 3, lineHeight: 1.6 } },
       "各記録で「①だけで入った想定損益」（α値に最初に届いた足でα値約定）と「②だけで入った想定損益」（その足で確定待ち：直上VAPが記録にあり届けば直上VAPで約定／終値＞EPなら終値で約定／終値≦EPなら次の足でα値／OS3まで届かなければ入らず0円）を出し、割合で混ぜて合計しました（1000株換算）。" +
       "合計は割合に対して一直線に変わるので、一番大きいのは必ず両端のどちらかです。分割の良さは「負けの浅さ」「月のぶれの小ささ」に出ます。過去の記録はA/B/Cの区別が無いため「全部Bで入っていたら」の仮の計算です。対象＝合計損益に入る記録（期間は上の選択どおり）。"));
@@ -2290,10 +2293,10 @@ function _ElBSplitSection(props) {
   var _defW = _bRatioDef(data, mode);
   var _setDef = function(v) { if (!props.save) return; v = _bRatioClamp(v); var _o = {}; _o[isD ? "dRatioDef" : isF ? "fRatioDef" : "bRatioDef"] = v; props.save(function(prev) { return Object.assign({}, prev, { custom: Object.assign({}, prev.custom || {}, _o) }); }); };
   var defRow = React.createElement("div", { key: "d", style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 8, padding: "6px 9px", border: "1px solid #FDBA74", background: "#FFF7ED", borderRadius: 8, fontSize: 11 } },
-    React.createElement("span", { style: { fontWeight: 800, color: _KAKUDO_COL[mode].fg } }, "新規記録・EPナビの " + mode + " の割合の初期値"),
+    React.createElement("span", { style: { fontWeight: 800, color: _KAKUDO_COL[mode].fg } }, "新規記録・EPナビの " + _kdLbl(mode) + " の割合の初期値"),
     props.save ? React.createElement(_BRatioCtl, { value: _defW, onChange: _setDef, kd: mode }) : React.createElement("span", { style: { fontWeight: 800 } }, _bRatioLbl(_defW)),
     React.createElement("span", { style: { fontSize: 10, color: "#78716C" } }, "下の表の行の「これにする」でも変えられます。保存済みの記録の割合は変わりません。"),
-    React.createElement("span", { style: { fontSize: 10, color: "#78716C" } }, "確度を付けた記録：A " + kdN.A + "・B " + kdN.B + "・C " + kdN.C + "・D " + kdN.D + "・E " + kdN.E + "・F " + kdN.F + "・未設定 " + kdN.none + "件"));
+    React.createElement("span", { style: { fontSize: 10, color: "#78716C" } }, "確度を付けた記録：A+ " + kdN.A + "・A− " + kdN.E + "・B+ " + kdN.B + "・B− " + kdN.D + "・旧C " + kdN.C + "・旧F " + kdN.F + "・未設定 " + kdN.none + "件"));
   var noteParts = _ALLCE_SKIP.filter(function(o) { return skipN[o[0]]; }).map(function(o) { return o[1] + " " + skipN[o[0]] + "件"; });
   var note = React.createElement("div", { key: "n", style: { fontSize: 10, color: "#78716C", marginBottom: 8, lineHeight: 1.6, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" } },
     noteParts.length ? React.createElement("span", null, "対象外：" + noteParts.join("・")) : null,
@@ -2338,6 +2341,89 @@ function _ElBSplitSection(props) {
       KIND.map(function(o) { return _pill(fil === o[0], o[1] + " " + kN[o[0]], function() { setFil(o[0]); }, "f_" + o[0]); })),
     listRecs.length ? (props.recTable ? props.recTable(listRecs, extra) : React.createElement("div", { style: { fontSize: 11, color: "#475569", lineHeight: 1.6 } }, listRecs.map(function(r, i) { return React.createElement("div", { key: i }, (r.date || "") + "　" + (r.stock || "") + "　" + ((r.signal && (r.signal.tags || [r.signal.tag]).filter(Boolean).join("・")) || "")); }))) : React.createElement("div", { style: { color: "#bbb", textAlign: "center", padding: "10px 0", fontSize: 12 } }, "記録なし"));
   return React.createElement("div", null, head, defRow, kpi, note, table, list);
+}
+// ===== ⚖ 分割の割合 C（3分割）2026-12-10（ユーザー要望「確度Cで分割の割合をどうするのがよいか」）=====
+//   対象＝確度Cの記録だけ。各記録の ①だけ／②だけ／③だけ の想定損益（_elGSplitRow・入らなかった脚は0円）を、①②③を1割刻み（各1〜8割・合計10割＝36通り）で混ぜて比べる。
+function _ElGSplitSection(props) {
+  var recs = props.recs || [], aiOf = props.aiOf;
+  var _uF = useState("all"), fil = _uF[0], setFil = _uF[1];
+  var _uA = useState(false), showAll = _uA[0], setShowAll = _uA[1];
+  var rows = [];
+  recs.forEach(function(r) { if (_kakudoOf(r.signal) !== "G") return; var a = aiOf(r) || {}; var x = _elGSplitRow(r.signal, a.alpha, a.cutLine); if (x) rows.push({ r: r, x: x }); });
+  var ok = rows.filter(function(o) { return !o.x.skip; });
+  var skipN = {}; rows.forEach(function(o) { if (o.x.skip) skipN[o.x.skip] = (skipN[o.x.skip] || 0) + 1; });
+  var n2 = 0, n3 = 0; ok.forEach(function(o) { if (o.x["in"][0]) n2++; if (o.x["in"][1]) n3++; });
+  var _pct = function(v) { return v == null ? "—" : Math.round(v * 1000) / 10 + "%"; };
+  var _amt = function(v) { return React.createElement("span", { style: { fontWeight: 800, color: _elPnlColor(v), fontVariantNumeric: "tabular-nums" } }, _elPnlFmt(v == null ? null : Math.round(v))); };
+  var _card = function(title, main, sub, key) {
+    return React.createElement("div", { key: key, style: { flex: "1 1 170px", minWidth: 0, background: "#FAFAF9", border: "1px solid #E7E5E4", borderRadius: 10, padding: "8px 10px" } },
+      React.createElement("div", { style: { fontSize: 10, fontWeight: 700, color: "#78716C" } }, title),
+      React.createElement("div", { style: { marginTop: 3, fontSize: 13, fontWeight: 800, color: "#1C1917", display: "flex", alignItems: "baseline", gap: 6, flexWrap: "wrap" } }, main),
+      sub ? React.createElement("div", { style: { marginTop: 3, fontSize: 10, color: "#78716C", lineHeight: 1.5 } }, sub) : null);
+  };
+  var _pill = function(on, label, onClick, key) {
+    return React.createElement("button", { key: key, type: "button", onClick: onClick, style: { padding: "3px 10px", fontSize: 11, fontWeight: 700, borderRadius: 14, cursor: "pointer", border: "1px solid " + (on ? "#0F766E" : "#D6D3D1"), background: on ? "#CCFBF1" : "#fff", color: on ? "#0F766E" : "#57534E" } }, label);
+  };
+  var head = React.createElement("div", { key: "h", style: { marginBottom: 8 } }, props.modeRow,
+    React.createElement("div", { style: { fontSize: 12.5, fontWeight: 800, color: "#1A1714" } }, "⚖ Cの割合 ― ①基準ライン・②直上VAP①・③直上VAP② に何:何:何で分けるか（合計1000株）"),
+    React.createElement("div", { style: { fontSize: 10, color: "#78716C", marginTop: 3, lineHeight: 1.6 } },
+      "対象＝確度Cの記録だけです。各記録で「①だけ」「②だけ」「③だけ」で入った想定損益（②③は①が入った足と次の足だけ指値・入らなければ0円）を出し、①②③を1割刻み（どれも1割以上・合計10割）の36通りで混ぜて比べます。今の割合は 2:3:5 です。"));
+  if (!ok.length) return React.createElement("div", null, head, React.createElement("div", { style: { color: "#bbb", textAlign: "center", padding: "16px 0", fontSize: 12 } }, "対象の記録がありません"));
+  var combos = [];
+  for (var a1 = 1; a1 <= 8; a1++) for (var a2 = 1; a2 <= 8; a2++) { var a3 = 10 - a1 - a2; if (a3 >= 1) combos.push([a1, a2, a3]); }
+  var aggs = combos.map(function(c) {
+    var list = ok.map(function(o) { return { r: o.r, x: { p1: (c[0] * o.x.p[0] + c[1] * o.x.p[1] + c[2] * o.x.p[2]) / 10, p2: 0 } }; });
+    return { c: c, a: _bSplitAgg(list, 1) };
+  });
+  aggs.sort(function(x, y) { return y.a.sum - x.a.sum; });
+  var safe = null; aggs.forEach(function(g) { if (g.a.maxLoss != null && (safe == null || g.a.maxLoss > safe.a.maxLoss)) safe = g; });
+  var _lbl = function(c) { return c.join(":"); };
+  var curIdx = -1; aggs.forEach(function(g, i) { if (_lbl(g.c) === "2:3:5") curIdx = i; });
+  var sums = [0, 0, 0]; ok.forEach(function(o) { for (var i = 0; i < 3; i++) sums[i] += o.x.p[i]; });
+  var kpi = React.createElement("div", { key: "k", style: { display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 8 } },
+    _card("対象", React.createElement("span", null, ok.length + "件"), "確度Cの記録", "k1"),
+    _card("②③が約定した割合", React.createElement("span", { style: { fontSize: 11.5 } }, "② " + _pct(n2 / ok.length) + "・③ " + _pct(n3 / ok.length)), "② " + n2 + "件・③ " + n3 + "件", "k2"),
+    _card("脚ごとの合計（全株で入ったら）", React.createElement("span", { style: { fontSize: 11.5, display: "flex", gap: 6, flexWrap: "wrap" } }, "①", _amt(sums[0]), "②", _amt(sums[1]), "③", _amt(sums[2])), null, "k3"),
+    _card("目安", React.createElement("span", { style: { fontSize: 11.5 } }, "合計最大 " + _lbl(aggs[0].c) + "・最大負けが最も浅い " + (safe ? _lbl(safe.c) : "—")), "今の 2:3:5 は " + (curIdx + 1) + "位／" + aggs.length + "通り", "k4"));
+  var noteParts = _ALLCE_SKIP.filter(function(o) { return skipN[o[0]]; }).map(function(o) { return o[1] + " " + skipN[o[0]] + "件"; });
+  var note = noteParts.length ? React.createElement("div", { key: "n", style: { fontSize: 10, color: "#78716C", marginBottom: 8 } }, "対象外：" + noteParts.join("・")) : null;
+  var _th = function(t) { return React.createElement("th", { style: { padding: "4px 6px", fontSize: 10, color: "#9A9186", fontWeight: 700, borderBottom: "1px solid #E4DFD7", whiteSpace: "nowrap" } }, t); };
+  var _td = function(c) { return React.createElement("td", { style: { padding: "4px 6px", fontSize: 11, textAlign: "right", whiteSpace: "nowrap", borderTop: "1px solid #f0ede8", fontVariantNumeric: "tabular-nums" } }, c); };
+  var shown = aggs.map(function(g, i) { return { g: g, i: i }; }).filter(function(o) { return showAll || o.i < 10 || o.i === curIdx || o.g === safe; });
+  var table = React.createElement("div", { key: "t", style: { marginBottom: 10 } },
+    React.createElement("div", { style: { overflowX: "auto" } },
+      React.createElement("table", { style: { borderCollapse: "collapse", width: "100%" } },
+        React.createElement("thead", null, React.createElement("tr", null, _th("順位"), _th("①:②:③"), _th("合計"), _th("1件平均"), _th("勝ち/負け"), _th("勝率"), _th("負けの平均"), _th("最大負け(1件)"), _th("月のぶれ"), _th("一番悪い月"))),
+        React.createElement("tbody", null, shown.map(function(o) {
+          var g = o.g, a = g.a, isCur = o.i === curIdx;
+          return React.createElement("tr", { key: _lbl(g.c), style: isCur ? { background: "#F0FDFA" } : null },
+            _td(o.i + 1), _td(React.createElement("span", { style: { fontWeight: isCur ? 800 : 600 } }, _lbl(g.c), o.i === 0 ? React.createElement("span", { title: "合計が最大", style: { color: "#B45309", marginLeft: 3 } }, "★") : null, g === safe ? React.createElement("span", { title: "最大負けが最も浅い", style: { color: "#0E7490", marginLeft: 3 } }, "◆") : null, isCur ? React.createElement("span", { style: { fontSize: 9.5, color: "#0F766E", marginLeft: 4 } }, "今") : null)),
+            _td(_amt(a.sum)), _td(_amt(a.avg)), _td(a.win + "/" + a.loss), _td(_pct(a.winRate)), _td(_amt(a.lossAvg)), _td(_amt(a.maxLoss)),
+            _td(a.monSd == null ? "—" : "±" + Math.round(a.monSd).toLocaleString() + "円"), _td(_amt(a.worstMon)));
+        })))),
+    React.createElement("div", { style: { display: "flex", gap: 8, alignItems: "center", marginTop: 4, fontSize: 9.5, color: "#A79E92" } },
+      React.createElement("span", null, "★＝合計が最大　◆＝1件の最大負けが最も浅い　今＝今の割合（2:3:5）。上位10通り＋今の割合＋◆を表示。"),
+      React.createElement("button", { type: "button", onClick: function() { setShowAll(!showAll); }, style: { padding: "1px 8px", fontSize: 10, fontWeight: 700, border: "1px solid #D6D3D1", background: "#fff", color: "#57534E", borderRadius: 4, cursor: "pointer" } }, showAll ? "上位だけ" : "36通りすべて")));
+  var xOf = function(r) { for (var i = 0; i < ok.length; i++) if (ok[i].r === r) return ok[i].x; return null; };
+  var KIND = [["both", "③まで約定"], ["two", "②まで約定"], ["none", "①だけ"]];
+  var kindOf = function(x) { return x["in"][1] ? "both" : x["in"][0] ? "two" : "none"; };
+  var kN = { both: 0, two: 0, none: 0 }; ok.forEach(function(o) { kN[kindOf(o.x)]++; });
+  var listRecs = ok.filter(function(o) { return fil === "all" || kindOf(o.x) === fil; }).map(function(o) { return o.r; });
+  var _xth = function(t) { return React.createElement("th", { style: { padding: "5px 4px", fontWeight: 700, borderBottom: "1px solid #E4DFD7", whiteSpace: "nowrap", textAlign: "center", width: "1%", fontSize: 10, color: "#0F766E", background: "#F0FDFA" } }, t); };
+  var _xtd = function(c) { return React.createElement("td", { style: { padding: "4px 4px", textAlign: "center", fontSize: 11, whiteSpace: "nowrap", borderTop: "1px solid #f0ede8", fontVariantNumeric: "tabular-nums", background: "#F7FEFC" } }, c); };
+  var best = aggs[0].c;
+  var extra = { at: 10, head: [_xth("①だけ"), _xth("②だけ"), _xth("③だけ"), _xth(_lbl(best) + "（★）")], cells: function(r) {
+    var x = xOf(r); if (!x) return [_xtd("—"), _xtd("—"), _xtd("—"), _xtd("—")];
+    return [_xtd(_amt(x.p[0])), _xtd(x["in"][0] ? _amt(x.p[1]) : React.createElement("span", { style: { color: "#A8A29E" } }, "届かず")), _xtd(x["in"][1] ? _amt(x.p[2]) : React.createElement("span", { style: { color: "#A8A29E" } }, "届かず")),
+      _xtd(_amt((best[0] * x.p[0] + best[1] * x.p[1] + best[2] * x.p[2]) / 10))];
+  } };
+  var list = React.createElement("div", { key: "l" },
+    React.createElement("div", { style: { display: "flex", gap: 5, flexWrap: "wrap", alignItems: "center", marginBottom: 6 } },
+      React.createElement("span", { style: { fontSize: 11.5, fontWeight: 800, color: "#1A1714", marginRight: 4 } }, "📋 記録ごと"),
+      _pill(fil === "all", "全て " + ok.length, function() { setFil("all"); }, "f_all"),
+      KIND.map(function(o) { return _pill(fil === o[0], o[1] + " " + kN[o[0]], function() { setFil(o[0]); }, "f_" + o[0]); })),
+    listRecs.length ? (props.recTable ? props.recTable(listRecs, extra) : React.createElement("div", { style: { fontSize: 11, color: "#475569" } }, listRecs.length + "件")) : React.createElement("div", { style: { color: "#bbb", fontSize: 11 } }, "該当なし"));
+  return React.createElement("div", null, head, kpi, note, table, list);
 }
 // ===== 比べる分析の共通の見た目 2026-11-24（ユーザー要望「レイアウトが見づらい・表などで端的に」）=====
 // 🎯 確定待ち vs 直上VAP／⏭ 次の足／⏸ 終値で入る vs 待つ の3つで使う。説明は「ⓘ 説明」でたたむ・比較は1つの表（行＝指標・列＝やり方・良い方に★）・記録ごとも表（良い方のセルを濃く）。
