@@ -12,6 +12,8 @@ function Calendar(_ref60) {
     _useState150 = _slicedToArray(_useState149, 2),
     tapped = _useState150[0],
     setTapped = _useState150[1];
+  var _uMemoPop = useState(null), memoPop = _uMemoPop[0], setMemoPop = _uMemoPop[1];   // 2026-12-10 日のマスの📝→全体メモ・アイディアのポップアップ（日付）
+  var _dayMemoHtml = function(k) { var dd = data && data.trades ? data.trades[k] : null; if (!dd) return ""; var h = dd.summaryHtml || _summaryMemoToHtml(dd.summaryMemo); return _hasText(h) ? h : ""; };
   var today = todayStr();
   var dim = new Date(year, month + 1, 0).getDate(),
     _jsFirstDow = new Date(year, month, 1).getDay(),
@@ -236,6 +238,13 @@ function Calendar(_ref60) {
           (function() { var _cc = _elDayCollCount(data, key); return _cc > 0 ? _elCollDot(_cc, { width: 8, height: 8 }) : null; })(),
           vapUnsetByDate[key] ? React.createElement("span", { title: "VAP未設定の記録が " + vapUnsetByDate[key].n + "件" + (vapUnsetByDate[key].uki ? "（うち浮き足加算〇 " + vapUnsetByDate[key].uki + "件）" : "") + "あります。金額に入っていません。日別ページで開いてVAP値を入れてください", style: { fontSize: 10, lineHeight: 1, cursor: "help" } }, "⚡") : null
         ),
+        React.createElement("span", { style: { display: "inline-flex", alignItems: "center", gap: 3, flexShrink: 0 } },
+        _dayMemoHtml(key) ? React.createElement("button", {   // 2026-12-10 全体メモ・アイディアがある日だけ📝（＋の左）
+          type: "button",
+          onClick: function(e) { e.stopPropagation(); setMemoPop(key); },
+          title: "この日の全体メモ・アイディアを見る・編集する",
+          style: { width: 20, height: 18, borderRadius: 4, background: "#F3E8FF", border: "1px solid #D8B4FE", fontSize: 11, lineHeight: 1, cursor: "pointer", padding: 0, display: "flex", alignItems: "center", justifyContent: "center" }
+        }, "📝") : null,
         React.createElement("button", {
           onClick: function(e) {
             e.stopPropagation();
@@ -262,6 +271,7 @@ function Calendar(_ref60) {
             opacity: IS_TOUCH ? 0.85 : (isHov ? 1 : 0.55)
           }
         }, "+")
+        )
       ),
 
       // 【損益帯】2026-08-17h: グレード・想定損益・実現(実額)・1000株換算を1行にまとめてセル上部へ固定（ユーザー決定「損益は上」）。
@@ -697,7 +707,28 @@ function Calendar(_ref60) {
     save: save,
     onClose: function(){ setCatMgmtOpen(false); }
   });
-  return React.createElement("div", null, grid, hoverPreview, bottomSheet, quickAddModal, catMgmtModal);
+  // 2026-12-10 日のマスの📝：全体メモ・アイディアをその場で見る・編集する（日の画面の「📝 本日の全体メモ・アイディア」と同じ trades[日付].summaryHtml）
+  var memoPopModal = memoPop != null && React.createElement("div", {
+    onClick: function() { var doClose = function() { setMemoPop(null); }; if (window.__snEditingGuard && typeof window.__snEditingGuard.canLeave === "function") window.__snEditingGuard.canLeave(doClose); else doClose(); },
+    style: { position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", zIndex: 10000, display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }
+  }, React.createElement("div", {
+      onClick: function(e) { e.stopPropagation(); },
+      style: { background: "#fff", borderRadius: 12, maxWidth: 620, width: "100%", maxHeight: "90vh", display: "flex", flexDirection: "column" }
+    },
+    React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 8, padding: "10px 14px", borderBottom: "1px solid #eee" } },
+      React.createElement("div", { style: { flex: 1, fontSize: 15, fontWeight: 800, color: "#1a1a1a" } }, "📝 " + memoPop + " の全体メモ・アイディア"),
+      React.createElement("button", { type: "button", onClick: function() { var doClose = function() { setMemoPop(null); }; if (window.__snEditingGuard && typeof window.__snEditingGuard.canLeave === "function") window.__snEditingGuard.canLeave(doClose); else doClose(); },
+        style: { padding: "4px 12px", fontSize: 13, fontWeight: 700, background: "#f5f4f0", border: "1px solid #ddd", borderRadius: 7, cursor: "pointer", minHeight: IS_TOUCH ? 36 : 28 } }, "閉じる")),
+    React.createElement("div", { style: { padding: "10px 14px", overflowY: "auto" } },
+      React.createElement(MemoEditableField, {
+        key: "mef_cal_" + memoPop,
+        html: _dayMemoHtml(memoPop),
+        onSave: function(h) { var d = memoPop; save(function(prev) { var tr = Object.assign({}, prev.trades || {}); tr[d] = Object.assign({}, tr[d] || {}, { summaryHtml: h }); return Object.assign({}, prev, { trades: tr }); }); },
+        placeholder: "",
+        autoEdit: false,
+        guardOwner: "summaryMemo_cal_" + memoPop
+      }))));
+  return React.createElement("div", null, grid, hoverPreview, bottomSheet, quickAddModal, catMgmtModal, memoPopModal);
 }
 
 
@@ -12694,7 +12725,8 @@ function EntryRecordForm(_ref_erf) {
                   var _cands = (fDetOrder && fDetOrder.tag === _dt && fDetOrder.sec === _rk) ? fDetOrder.list : _cands0;
                   if (_sc.key === "p") _cands = _cands.filter(function(x) { return x !== _EL_PASS_NONE; });   // 「無し」は専用チップ＝リストに入っていても重ねて出さない 2026-10-29l
                   var _curArr = _curSec[_rk] || [];
-                  var _list = _cands.concat(_curArr.filter(function(_x) { return _cands.indexOf(_x) < 0 && !(_sc.key === "p" && _x === _EL_PASS_NONE); }));   // 選択済みのマスター外(孤児)も末尾に表示（通過ラインの「無し」は専用チップ）
+                  var _list = _cands.concat(_curArr.filter(function(_x) { return _cands.indexOf(_x) < 0 && !(_sc.key === "p" && _x === _EL_PASS_NONE); }));   // 選択済みのマスター外(孤児)も末尾に表示（通過ラインの「無し」は専用チップ）
+
                   return React.createElement(React.Fragment, { key: _rk }, React.createElement("div", { style: { display: "flex", alignItems: "flex-start", gap: 6, marginTop: 3 } },
                   (!_tf || _sc.key === "p") ? React.createElement("div", { style: { flexShrink: 0, width: "auto", paddingTop: _tf ? 1 : 4, fontSize: 10, fontWeight: 800, color: "#B45309" } }, null,
                     _sc.key === "p" ? React.createElement("button", {   // 通過ラインのリセット（その分足の段だけ・確認なし・ユーザー決定）2026-10-29f/h
