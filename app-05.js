@@ -8205,6 +8205,12 @@ function _elLineInner(s, alpha, cutLine) {   // 2026-11-20 表のライン欄＝
       }
     }
     if (!items) { var _r0 = _epResolve(real, a); items = [{ m: null, v: ep1, hit: !_r0 || _r0.epIdx >= 0 }]; }
+    // 2026-12-10 上から高い順（ユーザー指示）：買いは③②①。後のEPが①より安い（売り）ときは並べ替えず①が上
+    if (items.length > 1) {
+      var _v0 = typeof items[0].v === "number" ? items[0].v : null, _sell = false;
+      if (_v0 != null) items.forEach(function(it, i) { if (i > 0 && typeof it.v === "number" && it.v < _v0) _sell = true; });
+      if (!_sell) items = items.slice().reverse();
+    }
   }
   var _tags = s ? (s.tags && s.tags.length > 0 ? s.tags : (s.tag && s.tag !== "__custom__" ? [s.tag] : [])) : [];
   var _kinds = [];
@@ -13887,12 +13893,12 @@ function EntryRecordForm(_ref_erf) {
                   React.createElement("div", { style: { borderTop: "1px dashed " + cG.bd, alignSelf: "stretch", width: "100%", height: 0 } }),
                   React.createElement("div", { style: { overflowX: "auto", maxWidth: "100%" } },
                     React.createElement("div", { style: { display: "grid", gridTemplateColumns: "max-content max-content max-content minmax(90px, 1fr)", columnGap: 10, rowGap: 6, alignItems: "center" } },
+                      _legCells(2, "EP③（直上VAP②・指値）", 500, fG3Px, setFG3Px),   // 2026-12-10 上から高い順（③→②→①・ユーザー指示）
+                      _legCells(1, "EP②（直上VAP①・指値）", 300, fG2Px, setFG2Px),
                       React.createElement("span", { key: "n0", style: Object.assign({}, _cellS, { fontWeight: 800, color: cG.fg, whiteSpace: "nowrap" }) }, "EP①（基準ライン・指値）"),
                       React.createElement("span", { key: "s0", style: Object.assign({}, _cellS, { color: "#78716C", fontWeight: 700, whiteSpace: "nowrap" }) }, "200株"),
                       React.createElement("div", { key: "i0", style: _cellS }, _lvPriceBox("lv_os"), _vp ? _vp.vap : null),
-                      React.createElement("div", { key: "f0", style: _cellS }, _vp ? _vp.ep : null),
-                      _legCells(1, "EP②（直上VAP①・指値）", 300, fG2Px, setFG2Px),
-                      _legCells(2, "EP③（直上VAP②・指値）", 500, fG3Px, setFG3Px))),
+                      React.createElement("div", { key: "f0", style: _cellS }, _vp ? _vp.ep : null))),
                   // 2026-12-10 🛑 推奨損切りライン（上限2万円・①②③全部入った前提）
                   _snStopLineEl([{ a: _fAlpha, sh: 200, nm: "①" }, { a: (_fVSig && _gNum(fG2Px) != null) ? _gRel(_fVSig, fG2Px) : null, sh: 300, nm: "②" }, { a: (_fVSig && _gNum(fG3Px) != null) ? _gRel(_fVSig, fG3Px) : null, sh: 500, nm: "③" }], _lvN, { style: { borderTop: "1px dashed " + cG.bd, paddingTop: 6 } }));
               })()
