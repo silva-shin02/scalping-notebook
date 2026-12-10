@@ -5205,6 +5205,23 @@ function _elDSplitRow(s, alpha, cutLine) {
   if (in2) { var p2p = _elHoldFinalParts0(D.sC, D.aC, cut); p2 = (p2p && p2p.main != null) ? p2p.main : 0; }
   return { k0: r1.epIdx, a: D.aA, src: "rec", already: true, kind: in2 ? "in" : "miss", p1: p1, p2: p2, px2: in2 ? D.aC : null, hasTop: true };
 }
+// ⚖ 分割の割合の確度C版 2026-12-10（ユーザー要望）：対象＝確度Cの記録だけ。p＝[①だけ, ②だけ, ③だけ]（各脚を全株で入った想定損益・入らなければ0円）。in＝[②約定, ③約定]。
+function _elGSplitRow(s, alpha, cutLine) {
+  var T = _elTriDef(s, alpha); if (!T) return null;
+  var cut = cutLine != null ? cutLine : 15;
+  var r1 = _epResolve(T.legs[0].s, T.legs[0].a);
+  if (!r1 || r1.epIdx < 0) return { skip: "noep" };
+  if (r1.judge !== "ok") return { skip: "x", k0: r1.epIdx };
+  var p = [], inn = [];
+  for (var i = 0; i < 3; i++) {
+    var L = T.legs[i], v = 0, hit = i === 0;
+    if (i > 0 && L.s) { var rr = _epResolve(L.s, L.a); hit = !!(rr && rr.epIdx >= 0 && rr.judge === "ok"); }
+    if (hit) { var pp = _elHoldFinalParts0(L.s, L.a, cut); v = (pp && pp.main != null) ? pp.main : 0; }
+    if (i === 0 && v == null) return { skip: "noamt", k0: r1.epIdx };
+    p.push(v); if (i > 0) inn.push(hit);
+  }
+  return { k0: r1.epIdx, p: p, "in": inn };
+}
 // 「時刻が確定足」の記録か（既存記録を含む・一覧の目印/絞り込み/記録帳の一覧帯用）2026-10-17b。
 //   判定足＝このαで最初にα値を上抜けた足（OS1〜3・確定足で入らない規約は無視）。その足の時刻（OS1＋足番号分）が分の1の位4/9、またはチェック欄で付けた足なら対象。
 //   checked＝チェック済み（ceOnを持ち、その足が確定足扱い）＝計算も終値約定。未チェックは計算はα値約定のまま。
@@ -8159,27 +8176,45 @@ function _elEpHighVal(s, alpha, cutLine) {
   return (eph == null || isNaN(eph)) ? null : eph;
 }
 // 記録表「ライン」セルの中身(td無し): 水準線値／予定EP額（水準線＋合計α）／予定損切りライン額（EP＋損切り値）／実現到達（水準線＋手じまいまでの最高値mx）を6行(各 ラベル／額)で縦積み＝実価格（円）。EPナビ/フォームの「予定EP」「予定損切りライン」と同じ実価格。水準線値(levelPrice)未入力は「—」・実現到達はE成立(v2)行のみ（未成立/α未達は「—」）。2026-07-18e実価格化。2026-07-24 EPの上に「水準」・損切の下に「実現到達」を追加（実現到達＝水準線＋_elRideVals.mx＝手じまいまでに到達した最高値・OS値ではなく実価格）。合計α=各行の採用α・損切り値=採用損切り値。
-function _elLineInner(s, alpha, cutLine) {   // 2026-11-20 表のライン欄＝基準ラインの種類（大RNなど・分足付きはそのまま）と最終EP①（基準ライン＋採用VAP/α）の縦並び。確度Bで直上VAPがあれば最終EP②も（①②の2段）
+function _elLineInner(s, alpha, cutLine) {   // 2026-11-20 表のライン欄＝基準ラインの種類（大RNなど・分足付きはそのまま）と最終EPの縦並び。2026-12-10 分割はEPを全部（B+/B−は①②・Cは①②③）・約定しなかったEP（未達）は薄く（ユーザー指示）
   var lv = (s && s.levelPrice != null && s.levelPrice !== "" && !isNaN(Number(s.levelPrice))) ? Number(s.levelPrice) : null;
   var a = (alpha != null && alpha !== "" && !isNaN(Number(alpha))) ? Number(alpha) : null;
-  var ep1 = (lv != null && a != null) ? Math.round((lv + a) * 100) / 100 : null;
-  var _kd = _kakudoOf(s), _tp = _kdBLike(_kd) ? _epCeTopRel(s) : null;
-  var ep2 = (lv != null && _tp != null) ? Math.round((lv + _tp) * 100) / 100 : null;
-  if (_kd === "D" && ep1 != null) {   // 2026-11-22b Dは ①②とも実際に入った値（①＝終値か直上VAP）・②が入らなければ「①+〇」
-    var _sdL = _elSplitDef(_elBReal(s), a), _r1 = _sdL ? _epResolve(_sdL.sA, _sdL.aA) : null;
-    if (_r1 && _r1.epIdx >= 0 && _r1.judge === "ok") ep1 = Math.round((lv + Number(_r1.px)) * 100) / 100;
-    else { var _t1 = _epCeTopRel(s); if (_t1 != null && a != null && _t1 > a) ep1 = Math.round((lv + _t1) * 100) / 100; }
-    if (_sdL) { var _r2 = _epResolve(_sdL.sC, _sdL.aC); ep2 = (_r2 && _r2.epIdx >= 0 && _r2.judge === "ok") ? Math.round((lv + _sdL.aC) * 100) / 100 : (_sdL.off != null ? "①+" + _sdL.off : (_sdL.top2 && _sdL.aC != null ? Math.round((lv + _sdL.aC) * 100) / 100 : null)); }
+  var _px = function(rel) { return (lv != null && rel != null && !isNaN(Number(rel))) ? Math.round((lv + Number(rel)) * 100) / 100 : null; };
+  var _ok = function(r) { return !!(r && r.epIdx >= 0 && r.judge === "ok"); };
+  var ep1 = _px(a), real = _elBReal(s), _kd = _kakudoOf(s), items = null;
+  if (ep1 != null && a != null) {
+    if (_kd === "G") {
+      var T = _elTriDef(real, a);
+      if (T) items = T.legs.map(function(L, i) {
+        var hit = i === 0 ? T.ok1 : (!!L.s && _ok(_epResolve(L.s, L.a)));
+        return { m: ["①", "②", "③"][i], v: i === 0 ? ep1 : (_px(L.a) != null ? _px(L.a) : "—"), hit: hit };
+      });
+    } else if (_kdBLike(_kd)) {
+      var sdB = _elSplitDef(real, a), _tp = _epCeTopRel(real);
+      if (sdB) {
+        var rb1 = _epResolve(sdB.sA, sdB.aA), rb2 = _epResolve(sdB.sC, sdB.aC), h2 = _ok(rb2);
+        items = [{ m: "①", v: ep1, hit: _ok(rb1) }, { m: "②", v: h2 ? _px(rb2.px) : (_tp != null ? _px(_tp) : "確定待ち"), hit: h2 }];
+      } else if (_tp != null) items = [{ m: "①", v: ep1, hit: true }, { m: "②", v: _px(_tp), hit: true }];
+    } else if (_kd === "D") {   // 2026-11-22b Dは ①②とも実際に入った値（①＝終値か直上VAP）・②が入らなければ直上VAP②（無ければ「①+〇」）
+      var _sdL = _elSplitDef(real, a);
+      if (_sdL) {
+        var _r1 = _epResolve(_sdL.sA, _sdL.aA), _r2 = _epResolve(_sdL.sC, _sdL.aC), _t1 = _epCeTopRel(real);
+        var v1 = _ok(_r1) ? _px(_r1.px) : ((_t1 != null && _t1 > a) ? _px(_t1) : ep1);
+        var v2 = _ok(_r2) ? _px(_sdL.aC) : (_sdL.top2 && _sdL.aC != null ? _px(_sdL.aC) : (_sdL.off != null ? "①+" + _sdL.off : "—"));
+        items = [{ m: "①", v: v1, hit: _ok(_r1) }, { m: "②", v: v2, hit: _ok(_r2) }];
+      }
+    }
+    if (!items) { var _r0 = _epResolve(real, a); items = [{ m: null, v: ep1, hit: !_r0 || _r0.epIdx >= 0 }]; }
   }
   var _tags = s ? (s.tags && s.tags.length > 0 ? s.tags : (s.tag && s.tag !== "__custom__" ? [s.tag] : [])) : [];
   var _kinds = [];
   _tags.forEach(function(_t) { var _b = _elBJoin(s, _t); if (!_b) return; _b = String(_b).replace(/^1・5分:/, ""); _b.split(/ (?=[15]分:)/).forEach(function(_bp) { if (_bp && _kinds.indexOf(_bp) < 0) _kinds.push(_bp); }); });
-  var _num = function(k, v, mark) { return React.createElement("span", { key: k, title: mark ? "最終EP" + mark : "最終EP", style: { fontSize: 11, fontWeight: 700, color: "#334155", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" } },
-    mark ? React.createElement("span", { style: { fontSize: 9, color: "#94A3B8", marginRight: 1 } }, mark) : null, v); };
+  var _num = function(k, it) { return React.createElement("span", { key: k, title: (it.m ? "最終EP" + it.m : "最終EP") + (it.hit ? "" : "（未達＝約定せず）"), style: { fontSize: 11, fontWeight: 700, color: "#334155", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", opacity: it.hit ? 1 : 0.35 } },
+    it.m ? React.createElement("span", { style: { fontSize: 9, color: "#94A3B8", marginRight: 1 } }, it.m) : null, it.v); };
   return React.createElement("div", { style: { display: "flex", flexDirection: "column", alignItems: "center", lineHeight: 1.2 } },
     _kinds.length ? _kinds.map(function(_k, _i) { return React.createElement("span", { key: "k" + _i, style: { fontSize: 10, fontWeight: 700, color: "#64748B", whiteSpace: "nowrap" } }, _k); }) : null,
-    ep1 == null ? React.createElement("span", { key: "n", style: { color: "#ccc", fontWeight: 700, fontSize: 11 } }, "—")
-      : (ep2 != null ? [_num("e1", ep1, "①"), _num("e2", ep2, "②")] : _num("e1", ep1, null)));
+    !items ? React.createElement("span", { key: "n", style: { color: "#ccc", fontWeight: 700, fontSize: 11 } }, "—")
+      : items.map(function(it, i) { return _num("e" + i, it); }));
 }
 // 2026-11-20 「E確度」セル(td込み)。border＝各表の枠線。
 function _elKakudoTd(s, border, pad) {
