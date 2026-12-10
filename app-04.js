@@ -5522,19 +5522,16 @@ function _EpnKakudoBox(p) {
         _gRow("g2Px", "EP②（直上VAP①）", g2, p.onG2Px, f2, p.ep, "#0E7490", "#67E8F9", "3割・300株"),
         _gRow("g3Px", "EP③（直上VAP②）", g3, p.onG3Px, f3, f2 != null ? f2 : p.ep, "#7E22CE", "#D8B4FE", "5割・500株"));
     })() : null,
-    // 🛑 推奨損切り値（記録フォームのB・Dと同じ式・目安の表示だけ）2026-11-25
+    // 🛑 推奨損切りライン（2026-12-10 全確度・上限2万円・全部入った前提・記録フォームと同じ app-05 _snStopLineEl。株価で渡す＝lv 0）
     (function() {
-      if (!(_kdBLike(k) || k === "D") || p.lv == null || p.ep == null) return null;
-      var w = _bRatioClamp(p.bRatio) / 100, allow = _SN_STOP_ALLOW_YEN / _SN_STOP_ALLOW_SH, e1 = p.ep - p.lv;
-      var a1 = k === "D" ? (_f1 != null ? _f1 - p.lv : e1) : e1;
-      var a2 = _kdBLike(k) ? (_f1 != null ? _f1 - p.lv : null) : _d2Mode ? (_off2 != null ? a1 + _off2 : null) : ((_f2 != null && _f2 - p.lv > a1) ? _f2 - p.lv : null);
-      var x = a2 != null ? (w * a1 + (1 - w) * a2 + allow) : (w > 0 ? a1 + allow / w : null);
-      if (x == null) return null;
-      var xr = Math.floor(x * 10 + 1e-9) / 10;
-      return React.createElement("div", { title: "許容損切り額 " + _SN_STOP_ALLOW_YEN.toLocaleString() + "円／" + _SN_STOP_ALLOW_SH + "株（＝" + allow + "円）から逆算。" + (a2 != null ? "①②両方入った前提" : "①だけ入った前提") + "。小数は切り捨て。損益の計算には使いません。", style: { display: "flex", alignItems: "baseline", gap: 5, flexWrap: "wrap", borderTop: "1px dashed " + c.bd, paddingTop: 4 } },
-        React.createElement("span", { style: { fontWeight: 800, color: "#B91C1C" } }, "🛑 推奨損切り値"),
-        React.createElement("span", { style: { fontWeight: 800, color: "#991B1B", fontVariantNumeric: "tabular-nums" } }, "基準ライン" + (xr >= 0 ? "+" : "−") + Math.abs(xr) + "円（株価 " + (Math.round((p.lv + xr) * 100) / 100) + "円）"),
-        React.createElement("span", { style: { fontSize: 9.5, color: "#78716C" } }, a2 != null ? "①②両方入った前提" : "①だけ入った前提"));
+      if (!k || p.ep == null) return null;
+      var _s1 = k === "F" ? _dSharesClamp(p.dShares) : _bRatioClamp(p.bRatio) * 10, legs = null;
+      if (k === "A") legs = [{ a: p.ep, sh: 1000, nm: "EP" }];
+      else if (k === "E") legs = [{ a: p.ep, sh: _dSharesClamp(p.dShares), nm: "EP" }];
+      else if (_kdBLike(k)) legs = [{ a: p.ep, sh: _s1, nm: "①" }, { a: _f1, sh: 1000 - _s1, nm: "②" }];
+      else if (k === "D") { var a1 = _f1 != null ? _f1 : p.ep; legs = [{ a: a1, sh: _s1, nm: "①" }, { a: _d2Mode ? (_off2 != null ? a1 + _off2 : null) : ((_f2 != null && _f2 > a1) ? _f2 : null), sh: 1000 - _s1, nm: "②" }]; }
+      else if (k === "G") { var _gN2 = function(v) { return (v === "" || v == null || isNaN(Number(v))) ? null : Number(v); }; legs = [{ a: p.ep, sh: 200, nm: "①" }, { a: p.g2Fin != null ? p.g2Fin : _gN2(p.g2Px), sh: 300, nm: "②" }, { a: p.g3Fin != null ? p.g3Fin : _gN2(p.g3Px), sh: 500, nm: "③" }]; }
+      return legs ? _snStopLineEl(legs, 0, { small: true }) : null;
     })());
 }
 function _EpnKakudoCard(p) {
@@ -5581,6 +5578,18 @@ function _EpnKakudoCard(p) {
   } else if (k === "A") {
     rows.push(_leg("1", "EP①", e.ep, 10, c.fg));
   }
+  // 2026-12-10 🛑 推奨損切りライン（上限2万円・全部入った前提）＝いちばん下のEPの下
+  (function() {
+    var _s1 = k === "F" ? _dSharesOf(e) : w * 10, legs = null, ep = _px(e.ep);
+    if (ep == null) return;
+    if (k === "A") legs = [{ a: ep, sh: 1000, nm: "EP" }];
+    else if (k === "E") legs = [{ a: ep, sh: _dSharesOf(e), nm: "EP" }];
+    else if (_kdBLike(k)) legs = [{ a: ep, sh: _s1, nm: "①" }, { a: tp != null ? _fin(tp) : null, sh: 1000 - _s1, nm: "②" }];
+    else if (k === "D") { var a1 = tp != null ? _fin(tp) : ep, o2 = _ce2OffOf(e), t2 = _ce2IsTop(e) ? _fin(Number(e.ce2TopPx)) : null; legs = [{ a: a1, sh: _s1, nm: "①" }, { a: t2 != null ? (t2 > a1 ? t2 : null) : (o2 != null ? a1 + o2 : null), sh: 1000 - _s1, nm: "②" }]; }
+    else if (k === "G") legs = [{ a: ep, sh: 200, nm: "①" }, { a: _px(e.g2Px) != null ? _fin(_px(e.g2Px)) : null, sh: 300, nm: "②" }, { a: _px(e.g3Px) != null ? _fin(_px(e.g3Px)) : null, sh: 500, nm: "③" }];
+    var el = legs ? _snStopLineEl(legs, 0, { small: true }) : null;
+    if (el) rows.push(React.createElement("div", { key: "stop" }, el));
+  })();
   var _open = kdOpen || !k;
   return React.createElement("div", { style: { marginTop: 2, display: "flex", flexDirection: "column", gap: 2, opacity: p.done ? 0.6 : 1 } },
     React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" } },

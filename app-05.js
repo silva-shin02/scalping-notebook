@@ -7620,7 +7620,24 @@ function _elBSumNode(sp, vertical, big, badge, fs) {
 //   ⚠️記録フォームが保存する値（fPlan/fHoldPnlVal/fHold2PnlVal）は _snK100(fn) で100株のまま計算する。
 //   ⚠️株数で実額へ直す所（理論値・按分）は ÷100 → ÷1000（_snShareMul・_kbConvParts）。実現損益の換算額も ×1000（_elPer100Of）。
 var _SN_K = 10, _SN_KSH = 1000, _EL_K_IN = 0;
-var _SN_STOP_ALLOW_YEN = 15000, _SN_STOP_ALLOW_SH = 1000;   // 1トレードの許容損切り額（推奨損切り値・Bの記録フォーム）2026-11-20w ユーザー指定
+var _SN_STOP_ALLOW_YEN = 20000, _SN_STOP_ALLOW_SH = 1000;   // 2026-12-10 損切り上限 15,000円→20,000円（ユーザー指定）
+// 🛑 推奨損切りライン（2026-12-10 全確度・記録フォームとEPナビ共通）：全部の脚が入った前提で、平均建値（株数で加重）＋上限÷合計株数。売りなので建値より上。小数第1位で切り捨て。目安の表示だけ（損益計算には使わない）。
+//   legs＝[{a: 値段（lv からの差。lv=0 なら株価そのもの）, sh: 株数, nm: "①"}]。a が null の脚（値段が決まらない＝確定待ちなど）は除いて計算し、その旨を書く。
+function _snStopLineEl(legs, lv, opt) {
+  opt = opt || {};
+  var ok = (legs || []).filter(function(l) { return l && l.a != null && !isNaN(l.a) && l.sh > 0; });
+  if (!ok.length) return null;
+  var sh = 0, sum = 0; ok.forEach(function(l) { sh += l.sh; sum += l.a * l.sh; });
+  var per = _SN_STOP_ALLOW_YEN / sh, x = sum / sh + per, xr = Math.floor(x * 10 + 1e-9) / 10;
+  var hasLv = lv != null && !isNaN(lv), px = hasLv ? Math.round((lv + xr) * 100) / 100 : null;
+  var drop = (legs || []).filter(function(l) { return ok.indexOf(l) < 0; }).map(function(l) { return l.nm; });
+  var note = drop.length ? drop.join("") + "は値段が決まらないので除く" : ok.length > 1 ? "全部入った前提" : "";
+  var tt = "損切り上限 " + _SN_STOP_ALLOW_YEN.toLocaleString() + "円 ÷ 合計" + sh + "株＝" + (Math.round(per * 100) / 100) + "円。平均建値（" + ok.map(function(l) { return l.nm + (hasLv ? Math.round((lv + l.a) * 100) / 100 : l.a) + "円×" + l.sh + "株"; }).join("＋") + "）＋" + (Math.round(per * 100) / 100) + "円＝" + (hasLv ? Math.round((lv + x) * 100) / 100 + "円" : "基準ライン+" + (Math.round(x * 100) / 100) + "円") + "（小数第1位で切り捨て）。目安の表示だけで、損益の計算には使いません。";
+  return React.createElement("div", { title: tt, style: Object.assign({ display: "flex", alignItems: "baseline", gap: 6, flexWrap: "wrap" }, opt.style || {}) },
+    React.createElement("span", { style: { fontSize: opt.small ? 11 : 13, fontWeight: 800, color: "#B91C1C", whiteSpace: "nowrap" } }, "🛑 推奨損切りライン：",
+      React.createElement("span", { style: { fontSize: opt.small ? 13 : 15, color: "#991B1B", fontVariantNumeric: "tabular-nums" } }, hasLv ? px + "円" : "基準ライン" + (xr >= 0 ? "+" : "−") + Math.abs(xr) + "円")),
+    React.createElement("span", { style: { fontSize: opt.small ? 9.5 : 10, color: "#78716C" } }, "（上限" + (_SN_STOP_ALLOW_YEN / 10000) + "万円・" + sh + "株" + (note ? "・" + note : "") + "）"));
+}   // 1トレードの許容損切り額（推奨損切り値・Bの記録フォーム）2026-11-20w ユーザー指定
 function _snKv(v, f) { return (v == null || isNaN(v)) ? v : Math.round(v * (f == null ? _SN_K : f)); }
 // 倍率：通常は1000株換算（×_SN_K）。確度Dの記録は株数の分だけ（×株数/100）2026-11-20z（第1引数が記録のとき）
 function _snKFac(a0) { return (a0 && typeof a0 === "object" && a0.kakudo === "E") ? _dSharesOf(a0) / 100 : _SN_K; }   // 2026-12-07 F は合計1000株（Aと同じ）＝株数で割り引かない
@@ -13840,7 +13857,9 @@ function EntryRecordForm(_ref_erf) {
                       React.createElement("div", { key: "i0", style: _cellS }, _lvPriceBox("lv_os"), _vp ? _vp.vap : null),
                       React.createElement("div", { key: "f0", style: _cellS }, _vp ? _vp.ep : null),
                       _legCells(1, "EP②（直上VAP①・指値）", 300, fG2Px, setFG2Px),
-                      _legCells(2, "EP③（直上VAP②・指値）", 500, fG3Px, setFG3Px))));
+                      _legCells(2, "EP③（直上VAP②・指値）", 500, fG3Px, setFG3Px))),
+                  // 2026-12-10 🛑 推奨損切りライン（上限2万円・①②③全部入った前提）
+                  _snStopLineEl([{ a: _fAlpha, sh: 200, nm: "①" }, { a: (_fVSig && _gNum(fG2Px) != null) ? _gRel(_fVSig, fG2Px) : null, sh: 300, nm: "②" }, { a: (_fVSig && _gNum(fG3Px) != null) ? _gRel(_fVSig, fG3Px) : null, sh: 500, nm: "③" }], _lvN, { style: { borderTop: "1px dashed " + cG.bd, paddingTop: 6 } }));
               })()
               : _kdBLike(fKakudo) ? React.createElement("div", { style: _boxS(c.bd, fKakudo === "F" ? _KAKUDO_COL.F.bg : "#FFF7ED") },
                 React.createElement("div", { style: _rowS },
@@ -13857,25 +13876,8 @@ function EntryRecordForm(_ref_erf) {
                   _vapRow),
                 React.createElement("div", { style: { borderTop: "1px dashed " + c.bd, alignSelf: "stretch", width: "100%", height: 0 } }),
                 _ceRow(true),
-                // 2026-11-20w 推奨損切り値（ユーザー要望・Bだけ・目安の表示のみ＝損益計算には使わない）。許容損切り額 15,000円／1000株＝15円。
-                //   ①②両方入った前提：損切り値（基準ライン比）＝①の割合×最終EP①＋②の割合×最終EP②（直上VAP）＋15円。直上VAPが無いときは①だけ入った前提＝最終EP①＋15÷①の割合。
-                (function() {
-                  var _lv = parseFloat(fLevelPrice), _hasLv = fLevelPrice !== "" && !isNaN(_lv);
-                  if (_fAlpha == null || isNaN(_fAlpha)) return null;
-                  var _w = (_fBR != null ? _fBR : 50) / 100, _allow = _SN_STOP_ALLOW_YEN / _SN_STOP_ALLOW_SH;
-                  var _a2 = (fCeOn && fCeTopOn && _fCeTopRel != null) ? _fCeTopRel : null;
-                  var _x = (_a2 != null) ? (_w * _fAlpha + (1 - _w) * _a2 + _allow) : (_w > 0 ? _fAlpha + _allow / _w : null);
-                  if (_x == null) return null;
-                  var _xr = Math.floor(_x * 10 + 1e-9) / 10;
-                  var _tt = "許容損切り額 " + _SN_STOP_ALLOW_YEN.toLocaleString() + "円／" + _SN_STOP_ALLOW_SH + "株（＝" + _allow + "円）から逆算。" + (_a2 != null
-                    ? "①②両方入った前提：①の割合" + Math.round(_w * 100) + "%×最終EP①（基準ライン" + (_fAlpha >= 0 ? "+" : "") + _fAlpha + "）＋②の割合" + Math.round((1 - _w) * 100) + "%×最終EP②（直上VAP・基準ライン" + (_a2 >= 0 ? "+" : "") + _a2 + "）＋" + _allow + "円"
-                    : "直上VAPが無いので①だけ入った前提：最終EP①（基準ライン" + (_fAlpha >= 0 ? "+" : "") + _fAlpha + "）＋" + _allow + "円÷①の割合" + Math.round(_w * 100) + "%") + "＝基準ライン+" + (Math.round(_x * 100) / 100) + "円（小数は切り捨て）。損益の計算には使いません。";
-                  return React.createElement("div", { title: _tt, style: { display: "flex", alignItems: "baseline", gap: 6, flexWrap: "wrap", borderTop: "1px dashed " + c.bd, paddingTop: 6 } },
-                    React.createElement("span", { style: { fontWeight: 800, color: "#B91C1C" } }, "🛑 推奨損切り値"),
-                    React.createElement("span", { style: { fontSize: 13, fontWeight: 800, color: "#991B1B", fontVariantNumeric: "tabular-nums" } }, "基準ライン" + (_xr >= 0 ? "+" : "−") + Math.abs(_xr) + "円"),
-                    _hasLv ? React.createElement("span", { style: { fontSize: 11, fontWeight: 700, color: "#7F1D1D", fontVariantNumeric: "tabular-nums" } }, "（株価 " + (Math.round((_lv + _xr) * 100) / 100) + "円）") : null,
-                    React.createElement("span", { style: { fontSize: 10, color: "#78716C" } }, _a2 != null ? "①②両方入った前提・許容 " + _SN_STOP_ALLOW_YEN.toLocaleString() + "円/" + _SN_STOP_ALLOW_SH + "株" : "直上VAPなし＝①だけ入った前提・許容 " + _SN_STOP_ALLOW_YEN.toLocaleString() + "円/" + _SN_STOP_ALLOW_SH + "株"));
-                })()))
+                // 2026-12-10 🛑 推奨損切りライン（上限2万円・全部入った前提・確定待ちの②は値段が決まらないので除く）
+                _snStopLineEl([{ a: _fAlpha, sh: (_fBR != null ? _fBR : 50) * 10, nm: "①" }, { a: (fCeOn && fCeTopOn && _fCeTopRel != null) ? _fCeTopRel : null, sh: 1000 - (_fBR != null ? _fBR : 50) * 10, nm: "②" }], parseFloat(fLevelPrice), { style: { borderTop: "1px dashed " + c.bd, paddingTop: 6 } })))
               : fKakudo === "D" ? (function() {   // 2026-11-22 確度D＝Cの分割：①確定待ちor直上VAP＋②さらに上の直上VAP（指値・①を持っている間だけ待つ）
                   var cD = _KAKUDO_COL.D;
                   var _sdF = _fSplitForm ? _elSplitDef(_fVSig, _fAlpha) : null, _r2 = _sdF ? _epResolve(_sdF.sC, _sdF.aC) : null;
@@ -13919,21 +13921,10 @@ function EntryRecordForm(_ref_erf) {
                         React.createElement("span", { style: { fontSize: 13, fontWeight: 800, color: "#1E3A8A", fontVariantNumeric: "tabular-nums" } }, _hasLv2 ? String(Math.round((_lv2 + _sdF.aC) * 100) / 100) : "—"), "円",
                         React.createElement("span", { style: { color: cD.fg, marginLeft: 6 } }, "OS" + (_r2.epIdx + 1) + "で約定" + (_fCe2Top ? "（直上VAP②）" : "（①" + (function() { var _r1 = _epResolve(_sdF.sA, _sdF.aA); return (_r1 && _hasLv2) ? " " + (Math.round((_lv2 + Number(_r1.px)) * 100) / 100) + "円" : ""; })() + "＋" + Number(fCe2Off) + "円）")))
                     : React.createElement("span", { style: { fontSize: 11, color: _sdF.le1 ? "#B91C1C" : cD.fg, fontWeight: 700 } }, _sdF.le1 ? "→ 直上VAP②が①の約定値以下なので入らず（②は未エントリー＝0円）" : "→ ①を持っている間に届かず（②は未エントリー＝0円）");
-                  var _stopEl = (function() {   // 推奨損切り値（Bと同じ式・①＝直上VAP）2026-11-22
-                    if (_fAlpha == null || isNaN(_fAlpha)) return null;
-                    var _w = (_fBR != null ? _fBR : 50) / 100, _allow = _SN_STOP_ALLOW_YEN / _SN_STOP_ALLOW_SH;
-                    var _a1 = (fCeOn && fCeTopOn && _fCeTopRel != null) ? _fCeTopRel : _fAlpha, _a2 = _fCe2Top ? ((_fCe2Rel != null && _fCe2Rel > _a1) ? _fCe2Rel : null) : (_fCe2OffOk ? Math.round((_a1 + Number(fCe2Off)) * 100) / 100 : null);   // ②＝①＋〇円 2026-11-22b／直上VAP②（①以下なら①だけ前提）2026-11-24
-                    var _x = (_a2 != null) ? (_w * _a1 + (1 - _w) * _a2 + _allow) : (_w > 0 ? _a1 + _allow / _w : null);
-                    if (_x == null) return null;
-                    var _xr = Math.floor(_x * 10 + 1e-9) / 10;
-                    var _tt = "許容損切り額 " + _SN_STOP_ALLOW_YEN.toLocaleString() + "円／" + _SN_STOP_ALLOW_SH + "株（＝" + _allow + "円）から逆算。" + (_a2 != null
-                      ? "①②両方入った前提：①の割合" + Math.round(_w * 100) + "%×最終EP①（" + (_a1 === _fAlpha ? "最終EP" : "直上VAP") + "・基準ライン" + (_a1 >= 0 ? "+" : "") + _a1 + "）＋②の割合" + Math.round((1 - _w) * 100) + "%×最終EP②（" + (_fCe2Top ? "直上VAP②" : "①＋" + Number(fCe2Off) + "円") + "・基準ライン" + (_a2 >= 0 ? "+" : "") + _a2 + "）＋" + _allow + "円"
-                      : "EP②が無いので①だけ入った前提：最終EP①（基準ライン" + (_a1 >= 0 ? "+" : "") + _a1 + "）＋" + _allow + "円÷①の割合" + Math.round(_w * 100) + "%") + "＝基準ライン+" + (Math.round(_x * 100) / 100) + "円（小数は切り捨て）。損益の計算には使いません。";
-                    return React.createElement("div", { title: _tt, style: { display: "flex", alignItems: "baseline", gap: 6, flexWrap: "wrap", borderTop: "1px dashed " + cD.bd, paddingTop: 6 } },
-                      React.createElement("span", { style: { fontWeight: 800, color: "#B91C1C" } }, "🛑 推奨損切り値"),
-                      React.createElement("span", { style: { fontSize: 13, fontWeight: 800, color: "#991B1B", fontVariantNumeric: "tabular-nums" } }, "基準ライン" + (_xr >= 0 ? "+" : "−") + Math.abs(_xr) + "円"),
-                      _hasLv2 ? React.createElement("span", { style: { fontSize: 11, fontWeight: 700, color: "#7F1D1D", fontVariantNumeric: "tabular-nums" } }, "（株価 " + (Math.round((_lv2 + _xr) * 100) / 100) + "円）") : null,
-                      React.createElement("span", { style: { fontSize: 10, color: "#78716C" } }, (_a2 != null ? "①②両方入った前提" : "EP②なし＝①だけ入った前提") + "・許容 " + _SN_STOP_ALLOW_YEN.toLocaleString() + "円/" + _SN_STOP_ALLOW_SH + "株"));
+                  var _stopEl = (function() {   // 2026-12-10 🛑 推奨損切りライン（上限2万円・全部入った前提）
+                    var _a1 = (fCeOn && fCeTopOn && _fCeTopRel != null) ? _fCeTopRel : _fAlpha, _a2 = _fCe2Top ? ((_fCe2Rel != null && _fCe2Rel > _a1) ? _fCe2Rel : null) : (_fCe2OffOk ? Math.round((_a1 + Number(fCe2Off)) * 100) / 100 : null);
+                    var _s1 = (_fBR != null ? _fBR : 50) * 10;
+                    return _snStopLineEl([{ a: _a1, sh: _s1, nm: "①" }, { a: _a2, sh: 1000 - _s1, nm: "②" }], parseFloat(fLevelPrice), { style: { borderTop: "1px dashed " + cD.bd, paddingTop: 6 } });
                   })();
                   var _dash = function() { return React.createElement("div", { style: { borderTop: "1px dashed " + cD.bd, alignSelf: "stretch", width: "100%", height: 0 } }); };
                   return React.createElement("div", { style: _boxS(cD.bd, cD.bg) },
@@ -13965,7 +13956,8 @@ function EntryRecordForm(_ref_erf) {
               : React.createElement(React.Fragment, null,
                   _lvRow,
                   _vapRow,
-                  fCeOn ? React.createElement("div", { style: _boxS("#67E8F9", "#F0FDFF") }, _ceRow(false)) : null),
+                  fCeOn ? React.createElement("div", { style: _boxS("#67E8F9", "#F0FDFF") }, _ceRow(false)) : null,
+                  (fKakudo === "A" || fKakudo === "E") ? _snStopLineEl([{ a: _fAlpha, sh: fKakudo === "E" ? _dSharesClamp(fDShares) : 1000, nm: "EP" }], parseFloat(fLevelPrice)) : null),   // 2026-12-10 🛑 推奨損切りライン（A+＝1000株・A−＝株数）
               null);   // 2026-11-20e VAPメモは廃止（ユーザー指示・保存済みの signal.alphaMemo は消さない）
           })(),
           React.createElement("div", { style: { fontSize: 10, color: "#64748B", fontWeight: 600, margin: "0 0 6px 2px", lineHeight: 1.4 } }, "※5分足の場合、EPまでは5分足基準、EPからは1分足基準"),
