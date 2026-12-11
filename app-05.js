@@ -5258,15 +5258,28 @@ function _elGSplitRow(s, alpha, cutLine) {
   var r1 = _epResolve(T.legs[0].s, T.legs[0].a);
   if (!r1 || r1.epIdx < 0) return { skip: "noep" };
   if (r1.judge !== "ok") return { skip: "x", k0: r1.epIdx };
-  var p = [], inn = [];
+  var p = [], inn = [], at = [], sh = [], st = [];
+  // 2026-12-11 ②③の到達：届いた足（0＝①の足・1＝次の足）・届かなかった記録は①の足と次の足の高値の高い方から②③の値段まであと何円か
+  var _nx1 = _epNextExpAt(T.legs[0].s, r1.epIdx), _hold1 = _nx1 === "○" || _nx1 === "△";   // ①をEP足で手じまいしたら次の足では待たない（_epResolve の _epHold0 と同じ）
+  st = []; sh = []; at = [];
+  var _lg = _epLegs(T.legs[0].s), _hs = (_hold1 ? [r1.epIdx, r1.epIdx + 1] : [r1.epIdx]).map(function(k) { return _lg[k] && _lg[k].h != null ? Number(_lg[k].h) : null; }).filter(function(x) { return x != null && !isNaN(x); });
+  var _hiMax = _hs.length ? Math.max.apply(null, _hs) : null;
   for (var i = 0; i < 3; i++) {
-    var L = T.legs[i], v = 0, hit = i === 0;
-    if (i > 0 && L.s) { var rr = _epResolve(L.s, L.a); hit = !!(rr && rr.epIdx >= 0 && rr.judge === "ok"); }
+    var L = T.legs[i], v = 0, hit = i === 0, rr = null;
+    if (i > 0 && L.s) { rr = _epResolve(L.s, L.a); hit = !!(rr && rr.epIdx >= 0 && rr.judge === "ok"); }
     if (hit) { var pp = _elHoldFinalParts0(L.s, L.a, cut); v = (pp && pp.main != null) ? pp.main : 0; }
     if (i === 0 && v == null) return { skip: "noamt", k0: r1.epIdx };
-    p.push(v); if (i > 0) inn.push(hit);
+    p.push(v);
+    if (i > 0) {
+      inn.push(hit);
+      at.push(hit && rr ? rr.epIdx - r1.epIdx : null);
+      st.push(L.a == null ? "nopx" : L.le1 ? "le1" : hit ? "hit" : "miss");
+      var _sv = (!hit && L.a != null && !L.le1 && _hiMax != null) ? Math.round((Number(L.a) - _hiMax) * 100) / 100 : null;
+      if (_sv != null && _sv < 0) { st[st.length - 1] = "cond"; _sv = null; }
+      sh.push(_sv);
+    }
   }
-  return { k0: r1.epIdx, p: p, "in": inn };
+  return { k0: r1.epIdx, p: p, "in": inn, at: at, short: sh, st: st };
 }
 // 「時刻が確定足」の記録か（既存記録を含む・一覧の目印/絞り込み/記録帳の一覧帯用）2026-10-17b。
 //   判定足＝このαで最初にα値を上抜けた足（OS1〜3・確定足で入らない規約は無視）。その足の時刻（OS1＋足番号分）が分の1の位4/9、またはチェック欄で付けた足なら対象。
