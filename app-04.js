@@ -5319,7 +5319,7 @@ function _EpnCalcForm(_p) {
     _lrow(_mgmtHead("②", "シグナル", true), React.createElement(_EpnChipMgr, { items: signalTags, orphans: sigOrphans, selected: (nTag && provTags.indexOf(nTag) < 0) ? [nTag] : [], countOf: function(t) { return tagCount[t] || 0; }, accent: { b: "#EA580C", bg: "#FFEDD5", c: "#9A3412" }, addPh: "シグナル名", noAdd: true, onToggle: _sigToggle, onAdd: _sigAdd, onRename: _sigRename, onDelete: _sigDelete, onReorder: _sigReorder })),   // noAdd 2026-08-07: ここからのシグナル新規追加は廃止（②のマスターは記録フォーム/設定側で管理）
     // 仮シグナル（緑の別段）2026-10-27: 選択は②と共通（nTag）。追加・改名・削除・並べ替えもここでできる（ユーザー決定）。
     _lrow(React.createElement("span", { style: { fontSize: 11, fontWeight: 800, color: "#15803D" } }, "仮シグナル"), React.createElement(_EpnChipMgr, { items: provTags, selected: (nTag && provTags.indexOf(nTag) >= 0) ? [nTag] : [], countOf: function(t) { return tagCount[t] || 0; }, accent: { b: "#16A34A", bg: "#DCFCE7", c: "#15803D" }, addPh: "仮シグナル名", onToggle: _sigToggle, onAdd: _provAdd, onRename: _sigRename, onDelete: _provDelete, onReorder: _provReorder })),
-    _bSecE ? _lrow(_mgmtHead("③", _bSecE.name), React.createElement(_EpnChipMgr, { items: cands.b, selected: nSelB ? [nSelB] : [], accent: { b: "#D97706", bg: "#FEF3C7", c: "#92400E" }, addPh: _bSecE.name + "名（例: " + (_bSecE.name === "基準ライン" ? "前日安値" : "VWAP") + "）", onToggle: function(nm) { setNSelB(nSelB === nm ? null : nm); }, onAdd: function(nm) { _detAdd("b", nm); }, onRename: function(o, n) { _detRename("b", o, n); }, onDelete: function(nm) { _detDelete("b", nm); }, onReorder: function(l) { _detReorder("b", l); } })) : null,   // ③底抜けは②シグナルの直下に常時表示（底抜けライン欄のみ復活 2026-07-24）
+    false ? _lrow(_mgmtHead("③", _bSecE.name), /* 2026-12-11 ③（起点・基準ラインのチップ）は不要（ユーザー指示） */ React.createElement(_EpnChipMgr, { items: cands.b, selected: nSelB ? [nSelB] : [], accent: { b: "#D97706", bg: "#FEF3C7", c: "#92400E" }, addPh: _bSecE.name + "名（例: " + (_bSecE.name === "基準ライン" ? "前日安値" : "VWAP") + "）", onToggle: function(nm) { setNSelB(nSelB === nm ? null : nm); }, onAdd: function(nm) { _detAdd("b", nm); }, onRename: function(o, n) { _detRename("b", o, n); }, onDelete: function(nm) { _detDelete("b", nm); }, onReorder: function(l) { _detReorder("b", l); } })) : null,   // ③底抜けは②シグナルの直下に常時表示（底抜けライン欄のみ復活 2026-07-24）
     // 「推奨基本α」の灰色枠（シグナル別/銘柄全体のn付き内訳＋★採用）はユーザー指示で撤去 2026-08-07。
     // ⚠️表示だけの撤去＝推奨基本αの計算(_epnCascade/autoPick)も、それを既定値に使う採用α欄も無改修。_pickLine は未使用になるが保持（無害）。
     // 確度は基準ラインの上（記録フォームと同じ順）2026-11-25 ユーザー決定
@@ -5382,7 +5382,7 @@ function _EpnCalcForm(_p) {
       React.createElement("span", { style: { fontSize: 10, color: "#64748B" } }, "円"),
       _stepBtn(function() { setNBase(function(prev) { var b = (prev !== "" && !isNaN(Number(prev))) ? Number(prev) : 0; return String(Math.min(50, b + 1)); }); },
         function() { setNBase(function(prev) { var b = (prev !== "" && !isNaN(Number(prev))) ? Number(prev) : 0; return String(Math.max(0, b - 1)); }); }),
-      React.createElement("span", { style: { fontSize: 9, color: "#94A3B8" } }, "チャートの出来高価格帯から読んだ値"))) : null,
+      React.createElement(_VapAnaPanel, { data: data, stock: stock, tags: nTag ? [nTag] : [], vap: nBase, adj: nVapAdj, onAdj: function(k) { setNVapAdj(k); }, modal: true, label: "VAP分析" }))) : null,   // 2026-12-11 説明文は撤去・VAP分析ボタンをVAP値の右へ（重ね窓で開く・ユーザー指示）
     // VAP補正 2026-10-20（記録フォームと同じ）: 採用VAP＝読み値＋補正。初期＝設定の補正値。
     _epnVap ? _lrow("補正", React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" } },
       React.createElement("button", { type: "button", onClick: function() { setNVapAdj((nVapAdj || 0) - 1); }, style: { padding: "0 7px", fontSize: 12, fontWeight: 800, border: "1px solid #FCD34D", background: "#fff", color: "#92400E", borderRadius: 4, cursor: "pointer" } }, "−"),
@@ -5390,7 +5390,6 @@ function _EpnCalcForm(_p) {
       React.createElement("button", { type: "button", onClick: function() { setNVapAdj((nVapAdj || 0) + 1); }, style: { padding: "0 7px", fontSize: 12, fontWeight: 800, border: "1px solid #FCD34D", background: "#fff", color: "#92400E", borderRadius: 4, cursor: "pointer" } }, "＋"),
       baseV != null ? React.createElement("span", { style: { fontSize: 11, fontWeight: 700, color: "#4C1D95" } }, "→ 採用VAP " + (baseV + (nVapAdj || 0)) + "円") : null,
       _epnVapEx ? React.createElement("span", { style: { fontSize: 9.5, color: "#92400E" } }, "（基準ラインが大RN・中RN×VAP0のためマイナス補正なし）") : null)) : null,
-    _epnVap ? React.createElement("div", { key: "vapana", style: { margin: "2px 0 6px" } }, React.createElement(_VapAnaPanel, { data: data, stock: stock, tags: nTag ? [nTag] : [], vap: nBase, adj: nVapAdj, onAdj: function(k) { setNVapAdj(k); } })) : null,
     (!_epnVap && nUkiUsed !== "○") ? _lrow("採用α", React.createElement("div", null,
       React.createElement("div", { style: { display: "inline-flex", background: "#EFEBE4", borderRadius: 9, padding: 3, gap: 3, marginBottom: 5 } },
         [["base", "基本α", "#0369A1"], ["special", "応用α", "#9A3412"]].map(function(_kk) {

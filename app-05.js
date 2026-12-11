@@ -9802,7 +9802,7 @@ function _VapAnaPanel(props) {
   var _uf = useState("all"), fil = _uf[0], setFil = _uf[1];
   var _btn = React.createElement("button", { type: "button", onClick: function() { setOpen(!open); },
     style: { alignSelf: "flex-start", padding: "3px 12px", fontSize: 11, fontWeight: 700, borderRadius: 14, cursor: "pointer", border: "1px solid #DDD6FE", background: open ? "#5B21B6" : "#F5F3FF", color: open ? "#fff" : "#5B21B6" } },
-    (open ? "▼" : "▶") + " 📐 VAP分析（±何円で損益最大か）");
+    props.label ? props.label : ((open ? "▼" : "▶") + " 📐 VAP分析（±何円で損益最大か）"));   // 2026-12-11 EPナビは「VAP分析」だけ（props.label）
   if (!open) return _btn;
   var _tagsNow = (props.tags || []).filter(Boolean);
   var _sigHit = function(s) { var tg = (Array.isArray(s.tags) && s.tags.length) ? s.tags : (s.tag ? [s.tag] : []); return tg.some(function(x) { return _tagsNow.indexOf(x) >= 0; }); };
@@ -9833,9 +9833,19 @@ function _VapAnaPanel(props) {
   // 2026-10-19 VAP補正の導入にともない「足す」は補正をk円にする（追加円数＝読み値からの差＝補正そのもの）。読み値は変えない。
   var _apply = (_best && _cur != null && _best.k !== (props.adj || 0)) ? _cur + _best.k : null;
   // props.inline＝横並びの行の中（記録フォームの補正の右）：ボタンだけ行に入れ、開いた中身は次の行いっぱいに出す（flexBasis 100%）2026-11-20f
-  return React.createElement(props.inline ? React.Fragment : "div", props.inline ? null : { style: { display: "flex", flexDirection: "column", gap: 6 } },
+  // props.modal＝重ね窓で開く（EPナビ・2026-12-11 ユーザー指示）
+  var _wrapBody = function(body) {
+    if (!props.modal || typeof ReactDOM === "undefined" || !ReactDOM.createPortal) return body;
+    return ReactDOM.createPortal(React.createElement("div", { onClick: function() { setOpen(false); }, style: { position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(0,0,0,0.4)", zIndex: 10001, display: "flex", alignItems: "flex-start", justifyContent: "center", padding: 16, overflowY: "auto" } },
+      React.createElement("div", { onClick: function(e) { e.stopPropagation(); }, style: { background: "#fff", borderRadius: 10, padding: 14, maxWidth: 900, width: "100%", maxHeight: "88vh", overflowY: "auto", boxSizing: "border-box" } },
+        React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8, gap: 8 } },
+          React.createElement("span", { style: { fontSize: 12.5, fontWeight: 800, color: "#5B21B6" } }, "📐 VAP分析（±何円で損益最大か）"),
+          React.createElement("button", { type: "button", onClick: function() { setOpen(false); }, style: { fontSize: 12, fontWeight: 700, border: "1px solid #ddd", borderRadius: 6, background: "#f5f4f0", padding: "4px 10px", cursor: "pointer", whiteSpace: "nowrap" } }, "閉じる")),
+        body)), document.body);
+  };
+  return React.createElement(props.inline || props.modal ? React.Fragment : "div", (props.inline || props.modal) ? null : { style: { display: "flex", flexDirection: "column", gap: 6 } },
     _btn,
-    React.createElement("div", { style: { border: "1px solid #DDD6FE", borderRadius: 8, padding: "8px 10px", background: "#FCFBFF", display: "flex", flexDirection: "column", gap: 6, flexBasis: "100%", width: "100%", boxSizing: "border-box" } },
+    _wrapBody(React.createElement("div", { style: { border: "1px solid #DDD6FE", borderRadius: 8, padding: "8px 10px", background: "#FCFBFF", display: "flex", flexDirection: "column", gap: 6, flexBasis: "100%", width: "100%", boxSizing: "border-box" } },
       React.createElement("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" } },
         React.createElement("span", { style: { fontSize: 10.5, fontWeight: 700, color: "#5B21B6" } }, "対象：全記録（全銘柄・全シグナル）" + _base.length + "件"),
         _grp([["all", "全記録", _z + _nz], ["nz", "VAP≠0円のみ", _nz], ["z", "VAP＝0円のみ", _z]].map(function(o) { return _pill(o[0], o[1], fil === o[0], function() { setFil(o[0]); }, o[2]); }))),
@@ -9847,7 +9857,7 @@ function _VapAnaPanel(props) {
           style: { padding: "2px 10px", fontSize: 11, fontWeight: 800, borderRadius: 6, cursor: "pointer", border: "1px solid #CA8A04", background: "#FEF9C3", color: "#854D0E" } },
           "補正を" + _vapKLabel(_best.k) + "に → 採用VAP " + _apply + "円")
           : (_cur == null ? React.createElement("span", { style: { fontSize: 10, color: "#94A3B8" } }, "VAP値を入れると補正ボタンが出ます") : null)) : null,
-      _board));
+      _board)));
 }
 // ===== 📈 指標線の並び（CAの足データから自動）2026-11-05 =====
 // ユーザー要望「SNで記録したら、その時のチャートの指標線の並び（上から）がわかるように・通過ラインは自動で・チャートは画像保存せずその場で描く」。
