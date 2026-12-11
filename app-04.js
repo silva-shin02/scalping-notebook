@@ -5517,9 +5517,9 @@ function _EpnKakudoBox(p) {
       };
       return React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 3 } },
         React.createElement("div", { style: { color: c.fg, fontWeight: 800 } }, "割合 ①2：②3：③5（合計1000株）"),
-        _gRow("g3Px", "EP③（直上VAP②）", g3, p.onG3Px, f3, f2 != null ? f2 : p.ep, "#7E22CE", "#D8B4FE", "5割・500株"),   // 2026-12-10 上から高い順（③→②→①）
+        React.createElement("div", { style: { color: c.fg, fontWeight: 700 } }, "EP①（基準ライン） " + (p.ep != null ? p.ep + "円" : "—") + "　2割・200株"),   // 2026-12-11 入力中は上から①→②→③（ユーザー指示・早見カードは高い順のまま）
         _gRow("g2Px", "EP②（直上VAP①）", g2, p.onG2Px, f2, p.ep, "#0E7490", "#67E8F9", "3割・300株"),
-        React.createElement("div", { style: { color: c.fg, fontWeight: 700 } }, "EP①（基準ライン） " + (p.ep != null ? p.ep + "円" : "—") + "　2割・200株"));
+        _gRow("g3Px", "EP③（直上VAP②）", g3, p.onG3Px, f3, f2 != null ? f2 : p.ep, "#7E22CE", "#D8B4FE", "5割・500株"));
     })() : null,
     // 🛑 推奨損切りライン（2026-12-10 全確度・上限2万円・全部入った前提・記録フォームと同じ app-05 _snStopLineEl。株価で渡す＝lv 0）
     (function() {
