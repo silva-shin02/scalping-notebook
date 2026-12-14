@@ -4936,6 +4936,39 @@ function _kdAltSig(data, x, nk) {
   }
   return o;
 }
+// 2026-12-14 確度C（G）の記録を B+ にしていたら（ユーザー指示）：EP①を元の①②③のどれに置くかの3通り。EP②（直上VAP・指値）は EP①の1つ上の値段（①→②・②→③・③→③＋10円）。
+//   割合は設定のB+の割合（_bRatioDef）・待ち方は今のB+のまま。→ { c: 実際のCの額, b: [①,②,③の額]（置けない＝null） } ／ 対象外は null
+var _EL_CTOB_CACHE = (typeof WeakMap !== "undefined") ? new WeakMap() : null;
+function _elCtoBVals(data, sig) {
+  if (!sig || typeof sig !== "object") return null;
+  var c0 = _EL_CTOB_CACHE ? _EL_CTOB_CACHE.get(sig) : null;
+  if (c0 && c0.d === data) return c0.v;
+  var out = null;
+  try {
+    var s = _compatSignal(sig);
+    if (_kakudoOf(s) === "G" && s.passThrough !== true && _epIsV2(s)) {
+      var A = _epOwnAlpha(s);
+      if (A != null && !isNaN(Number(A))) {
+        var _num = function(v) { return (v == null || v === "" || isNaN(Number(v))) ? null : Number(v); };
+        var g2 = _num(s.g2Px), g3 = _num(s.g3Px);
+        var lv = _num(s.levelPrice);
+        if (g2 == null && lv != null) g2 = lv + 10;
+        if (g3 == null && g2 != null) g3 = g2 + 10;
+        var _val = function(x, a) { try { if (_epIsXSkip(x, a)) return 0; var p = _elHoldFinalParts(x, a, Infinity); return (p && p.main != null) ? Math.round(p.main) : 0; } catch (e2) { return null; } };
+        var cv = _val(s, A);
+        var spots = [[Number(A), g2], [_gRel(s, g2), g3], [_gRel(s, g3), g3 != null ? g3 + 10 : null]];
+        var bv = spots.map(function(sp) {
+          if (sp[0] == null || isNaN(sp[0]) || sp[1] == null) return null;
+          var x = _kdAltSig(data, s, "B"); x.ceTopPx = sp[1]; x.g2Px = undefined; x.g3Px = undefined;
+          return _val(x, sp[0]);
+        });
+        out = { c: cv, b: bv };
+      }
+    }
+  } catch (e) { out = null; }
+  if (_EL_CTOB_CACHE) _EL_CTOB_CACHE.set(sig, { d: data, v: out });
+  return out;
+}
 function _elKdScoreVals(data, sig) {   // → { kd, vals:{A,E,B,D,G}, best:[...], max, mine, ok, diff } ／ 対象外は null
   if (!sig || typeof sig !== "object") return null;
   var c = _EL_KDSC_CACHE ? _EL_KDSC_CACHE.get(sig) : null;
