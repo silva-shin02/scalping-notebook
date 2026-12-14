@@ -2562,7 +2562,49 @@ function _ElKdScoreSection(props) {
       FIL.map(function(o) { return _pill(fil === o[0], o[1] + " " + fN[o[0]], function() { setFil(o[0]); }, "f_" + o[0]); })),
     React.createElement("div", { style: { fontSize: 9.5, color: "#A79E92", marginBottom: 4 } }, "黄色＝正解の確度・枠＝選んだ確度・取りこぼし＝正解の確度との差"),
     listRecs.length ? (props.recTable ? props.recTable(listRecs, extra) : React.createElement("div", { style: { fontSize: 11, color: "#475569" } }, listRecs.length + "件")) : React.createElement("div", { style: { color: "#bbb", fontSize: 11 } }, "該当なし"));
-  return React.createElement("div", null, head, kpi, t1, t2, list);
+  // 2026-12-14 確度Cを B+ にしていたら（EP①を①②③のどこに置くか）。計算は app-05 _elCtoBVals。
+  var ctob = (function() {
+    var cs = [];
+    recs.forEach(function(r) { var x = _elCtoBVals(data, r.signal); if (x && x.c != null) cs.push({ r: r, x: x }); });
+    if (!cs.length) return null;
+    var COLS = [["c", "実際（C）"], [0, "B+（EP①＝①）"], [1, "B+（EP①＝②）"], [2, "B+（EP①＝③）"]];
+    var vOf = function(x, k) { return k === "c" ? x.c : x.b[k]; };
+    var bestOf = function(x) {   // ①②③のうちいちばん良い置き場所（差なし＝[]）
+      var vs = x.b.filter(function(v) { return v != null; }); if (vs.length < 2) return [];
+      var mx = Math.max.apply(null, vs), mn = Math.min.apply(null, vs); if (mx - mn < 0.5) return [];
+      return [0, 1, 2].filter(function(i) { return x.b[i] != null && x.b[i] >= mx - 0.5; });
+    };
+    var agg = COLS.map(function(c) {
+      var t = 0, n = 0, w = 0, l = 0, bestN = 0;
+      cs.forEach(function(o) { var v = vOf(o.x, c[0]); if (v == null) return; t += v; n++; if (v > 0) w++; else if (v < 0) l++; if (c[0] !== "c" && bestOf(o.x).indexOf(c[0]) >= 0) bestN++; });
+      return { k: c[0], lbl: c[1], t: t, n: n, w: w, l: l, bestN: bestN };
+    });
+    var top = agg.filter(function(g) { return g.n; }).sort(function(a, b) { return b.t - a.t; })[0];
+    var flatN = cs.filter(function(o) { return !bestOf(o.x).length; }).length;
+    var tbl = React.createElement("div", { style: { overflowX: "auto" } },
+      React.createElement("table", { style: { borderCollapse: "collapse", width: "100%" } },
+        React.createElement("thead", null, React.createElement("tr", null, _th("やり方", "left"), _th("件数"), _th("合計"), _th("1件平均"), _th("勝ち/負け"), _th("勝率"), _th("いちばん良かった件数"))),
+        React.createElement("tbody", null, agg.map(function(g) {
+          return React.createElement("tr", { key: String(g.k), style: g === top ? { background: "#FFFBEB" } : null },
+            _td(React.createElement("span", { style: { fontWeight: 800, color: g.k === "c" ? "#0F766E" : "#C2410C" } }, g.lbl, g === top ? React.createElement("span", { style: { color: "#B45309", marginLeft: 4 } }, "★") : null), { textAlign: "left" }),
+            _td(g.n + "件"), _td(_amt(g.t)), _td(_amt(g.n ? g.t / g.n : null)), _td(g.w + "/" + g.l), _td(_pct((g.w + g.l) ? g.w / (g.w + g.l) : null)),
+            _td(g.k === "c" ? React.createElement("span", { style: { color: "#A8A29E" } }, "—") : g.bestN + "件"));
+        }))));
+    var ex = { at: 10, head: COLS.map(function(c) { return _xth(c[1]); }), cells: function(r) {
+      var o = null; for (var i = 0; i < cs.length; i++) if (cs[i].r === r) { o = cs[i]; break; }
+      if (!o) return COLS.map(function() { return _xtd("—"); });
+      var b = bestOf(o.x);
+      return COLS.map(function(c) { var v = vOf(o.x, c[0]); return _xtd(v == null ? React.createElement("span", { style: { color: "#A8A29E" } }, "—") : _amt(v), { background: (c[0] !== "c" && b.indexOf(c[0]) >= 0) ? "#FEF3C7" : "#F7FEFC" }); });
+    } };
+    return React.createElement("div", { key: "ctob", style: { marginBottom: 10 } },
+      React.createElement("div", { style: { fontSize: 11.5, fontWeight: 800, color: "#1A1714", marginBottom: 2 } }, "🔀 確度Cを B+ にしていたら（" + cs.length + "件）"),
+      React.createElement("div", { style: { fontSize: 9.5, color: "#78716C", marginBottom: 4, lineHeight: 1.6 } },
+        "確度Cの記録を B+（割合は設定の " + _bRatioDef(data, "B") + ":" + (100 - _bRatioDef(data, "B")) + "・待ち方は今のB+と同じ）で入っていたら、を EP①の置き場所ごとに比べます。EP①＝元の①（基準ライン）／②（直上VAP①）／③（直上VAP②）、EP②（直上VAP・指値）は EP①の1つ上の値段（①→②・②→③・③→③＋10円）。いちばん良かった件数は①②③で比べ、差なし " + flatN + "件は除きます。"),
+      tbl,
+      React.createElement("div", { style: { fontSize: 11, fontWeight: 800, color: "#1A1714", margin: "8px 0 4px" } }, "記録ごと（黄色＝いちばん良い置き場所）"),
+      props.recTable ? props.recTable(cs.map(function(o) { return o.r; }), ex) : null);
+  })();
+  return React.createElement("div", null, head, kpi, t1, ctob, t2, list);
 }
 // ===== 比べる分析の共通の見た目 2026-11-24（ユーザー要望「レイアウトが見づらい・表などで端的に」）=====
 // 🎯 確定待ち vs 直上VAP／⏭ 次の足／⏸ 終値で入る vs 待つ の3つで使う。説明は「ⓘ 説明」でたたむ・比較は1つの表（行＝指標・列＝やり方・良い方に★）・記録ごとも表（良い方のセルを濃く）。
