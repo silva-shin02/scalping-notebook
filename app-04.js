@@ -8054,6 +8054,9 @@ function DayView(_ref57) {
       if (_o.length) _pbByStkOut[sk] = _o;
     });
     var _pbStksMain = _pbStks.filter(function(sk) { return !!_pbByStkMain[sk]; });
+    // 2026-12-14 合計の行（銘柄が1つなら その銘柄の行）は最初から開いておく。閉じたらその日の間だけ閉じたまま（__d＝閉じた日）・別の日や開き直しでまた開く。
+    var _pbDefOpenKey = function(k) { return k === "__total__" || (_pbStksMain.length === 1 && k === _pbStksMain[0]); };
+    var _pbOpen = function(k) { if (_pbDefOpenKey(k)) return !(pnlTableExpandSet[k] === false && pnlTableExpandSet.__d === date); return !!pnlTableExpandSet[k]; };
     var _pbStksOut = _pbStks.filter(function(sk) { return !!_pbByStkOut[sk]; });
     // 銘柄別の実現損益/エントリー数をバケット単位で出し直す。1銘柄が主表と選外表に割れた場合に
     // 銘柄スカラー(_pbRealByStk/_pbEntByStk=全記録ぶん)を使うと主表側へ選外分が混じるため。
@@ -8135,7 +8138,7 @@ function DayView(_ref57) {
       var bb = isTotal ? "2px solid #ddd" : "1px solid #e0ddd6";
       var bt = isTotal ? "2px solid #ccc" : "none";
       var br = "1px solid #e0ddd6";
-      var isExp = !!pnlTableExpandSet[rowKey];
+      var isExp = _pbOpen(rowKey);
       var bg = isExp ? "#FFF7ED" : (isTotal ? "#F5F0E8" : "transparent");
       var keyRef = rowKey;
       var _allExcl = (!recs || recs.length === 0) && (exclN || 0) > 0;  // 取引はあるが全部不算入(算入0件)
@@ -8143,7 +8146,7 @@ function DayView(_ref57) {
       var _pbRecsM = (recs || []).filter(function(r) { return !_elCollExcluded(data, r); });  // 時間かぶり除外のみ（金額集計用。2026-07-18g 要審議も算入＝見送りと同じ・_elIsReview除外を撤回）
       return React.createElement("tr", {
         style: Object.assign({ background: bg, cursor: rowKey ? "pointer" : "default" }, _allExcl ? { background: "#EFF8FF", borderLeft: "3px solid #38BDF8", opacity: 0.72 } : null),
-        onClick: rowKey ? function() { setPnlTableExpandSet(function(prev) { var n = Object.assign({}, prev); if (n[keyRef]) delete n[keyRef]; else n[keyRef] = true; return n; }); if (isExp) setPnlRecordExpandSet({}); } : undefined
+        onClick: rowKey ? function() { setPnlTableExpandSet(function(prev) { var n = Object.assign({}, prev); if (_pbDefOpenKey(keyRef)) { if (isExp) { n[keyRef] = false; n.__d = date; } else delete n[keyRef]; } else if (n[keyRef]) delete n[keyRef]; else n[keyRef] = true; return n; }); if (isExp) setPnlRecordExpandSet({}); } : undefined
       },
         React.createElement("td", { style: { padding: "3px 5px", textAlign: "left", fontWeight: isTotal ? 700 : 600, fontSize: 11, whiteSpace: "nowrap", width: "auto",
           color: labelColor || "#9A3412", borderBottom: bb, borderTop: bt, borderRight: br } },
@@ -8344,7 +8347,7 @@ function DayView(_ref57) {
                 _profitGradeFromPnl(_pbAll.sumPlanned, _pbAll.sumPlanned !== 0 ? _pbAll.total : 0),
                 _profitGradeFromPnl(_pbAll.sumMax, _pbAll.sumMax !== 0 ? _pbAll.total : 0),
                 _pbAllEnt > 0, "__total__", null, _pbAllRecsT, _elExclCountRecs(_pbAllRecs)),
-              !!pnlTableExpandSet["__total__"] ? _pbExpRow("__total__") : null
+              _pbOpen("__total__") ? _pbExpRow("__total__") : null
             ] : null,
             _pbStksMain.map(function(sk) {
               var _skRecs = _pbByStkMain[sk];   // 2026-07-29 選外ぶんを除いた主表側の記録
@@ -8357,7 +8360,7 @@ function DayView(_ref57) {
                   _profitGradeFromPnl(skSt.sumPlanned, skSt.sumPlanned !== 0 ? skSt.total : 0),
                   _profitGradeFromPnl(skSt.sumMax, skSt.sumMax !== 0 ? skSt.total : 0),
                   _skEnt > 0, sk, _pbStockTags(sk), _skT, _elExclCountRecs(_skRecs)),
-                !!pnlTableExpandSet[sk] ? _pbExpRow(sk) : null
+                _pbOpen(sk) ? _pbExpRow(sk) : null
               ];
             }),
             !_pbStksMain.length ? React.createElement("tr", { key: "__nomain__" },
