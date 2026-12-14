@@ -2562,6 +2562,24 @@ function _ElKdScoreSection(props) {
       FIL.map(function(o) { return _pill(fil === o[0], o[1] + " " + fN[o[0]], function() { setFil(o[0]); }, "f_" + o[0]); })),
     React.createElement("div", { style: { fontSize: 9.5, color: "#A79E92", marginBottom: 4 } }, "黄色＝正解の確度・枠＝選んだ確度・取りこぼし＝正解の確度との差"),
     listRecs.length ? (props.recTable ? props.recTable(listRecs, extra) : React.createElement("div", { style: { fontSize: 11, color: "#475569" } }, listRecs.length + "件")) : React.createElement("div", { style: { color: "#bbb", fontSize: 11 } }, "該当なし"));
+  // 2026-12-14 選んだ確度 × 入れ替え先（ユーザー指示「A−をB+にしたら」）：行＝選んだ確度の記録・列＝その記録を全部この確度にしていたらの合計。枠＝実際・黄色＝行でいちばん良い。
+  var cross = React.createElement("div", { key: "cross", style: { marginBottom: 10 } },
+    React.createElement("div", { style: { fontSize: 11.5, fontWeight: 800, color: "#1A1714", marginBottom: 2 } }, "🔄 選んだ確度を別の確度にしていたら"),
+    React.createElement("div", { style: { fontSize: 9.5, color: "#78716C", marginBottom: 4 } }, "行＝選んだ確度の記録だけ・列＝その記録を全部この確度で入っていたらの合計（下は実際との差）。枠＝実際・黄色＝その行でいちばん良い確度。"),
+    React.createElement("div", { style: { overflowX: "auto" } },
+      React.createElement("table", { style: { borderCollapse: "collapse", width: "100%" } },
+        React.createElement("thead", null, React.createElement("tr", null, [_th("選んだ確度", "left"), _th("件数")].concat(K.map(function(k) { return React.createElement("th", { key: k, style: { padding: "4px 6px", borderBottom: "1px solid #E4DFD7", textAlign: "right" } }, _badge(k, true)); })))),
+        React.createElement("tbody", null, K.map(function(k) {
+          var g = ok.filter(function(o) { return o.x.kd === k; });
+          if (!g.length) return null;
+          var tot = {}; K.forEach(function(q) { tot[q] = 0; g.forEach(function(o) { var v = o.x.vals[q]; if (v != null) tot[q] += v; }); });
+          var mx = Math.max.apply(null, K.map(function(q) { return tot[q]; }));
+          return React.createElement("tr", { key: k }, [_td(_badge(k), { textAlign: "left" }), _td(g.length + "件")].concat(K.map(function(q) {
+            var d = tot[q] - tot[k], isMe = q === k, isB = tot[q] >= mx - 0.5;
+            return React.createElement("td", { key: q, style: { padding: "4px 6px", fontSize: 11, textAlign: "right", whiteSpace: "nowrap", borderTop: "1px solid #f0ede8", fontVariantNumeric: "tabular-nums", background: isB ? "#FEF3C7" : null, outline: isMe ? "2px solid " + _KAKUDO_COL[k].bd : null, outlineOffset: -2 } },
+              _amt(tot[q]), isMe ? null : React.createElement("div", { style: { fontSize: 9.5, fontWeight: 700, color: d > 0 ? "#C0392B" : d < 0 ? "#2563EB" : "#A8A29E" } }, _elPnlFmt(Math.round(d))));
+          })));
+        })))));
   // 2026-12-14 確度Cを B+ にしていたら（EP①を①②③のどこに置くか）。計算は app-05 _elCtoBVals。
   var ctob = (function() {
     var cs = [];
@@ -2604,7 +2622,7 @@ function _ElKdScoreSection(props) {
       React.createElement("div", { style: { fontSize: 11, fontWeight: 800, color: "#1A1714", margin: "8px 0 4px" } }, "記録ごと（黄色＝いちばん良い置き場所）"),
       props.recTable ? props.recTable(cs.map(function(o) { return o.r; }), ex) : null);
   })();
-  return React.createElement("div", null, head, kpi, t1, ctob, t2, list);
+  return React.createElement("div", null, head, kpi, t1, cross, ctob, t2, list);
 }
 // ===== 比べる分析の共通の見た目 2026-11-24（ユーザー要望「レイアウトが見づらい・表などで端的に」）=====
 // 🎯 確定待ち vs 直上VAP／⏭ 次の足／⏸ 終値で入る vs 待つ の3つで使う。説明は「ⓘ 説明」でたたむ・比較は1つの表（行＝指標・列＝やり方・良い方に★）・記録ごとも表（良い方のセルを濃く）。
