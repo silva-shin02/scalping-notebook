@@ -4815,9 +4815,9 @@ function _kdShares(k) { return k === "E" || k === "F"; }   // 株数で損益を
 var _SN_CLOSE_SIG = "確定浮き足残り";
 function _snCloseSigTags(tags) { return Array.isArray(tags) && tags.indexOf(_SN_CLOSE_SIG) >= 0; }
 function _snCloseSig(s) { return !!s && (_snCloseSigTags(s.tags) || s.tag === _SN_CLOSE_SIG); }
-var _SN_CLOSE_KD = ["C", "D"];
+var _SN_CLOSE_KD = ["C", "D", "G"];   // 2026-12-14 G＝確度C（3分割・ふつうの指値で計算）
 // 計算に効かせるのは signal.closeEp===true の記録だけ（新規は保存時に付く・既存はフォームの「OS1の終値に合わせる」で付く＝開いただけでは変わらない）
-function _snCloseEp(s) { return !!s && s.closeEp === true && _snCloseSig(s); }
+function _snCloseEp(s) { return !!s && s.closeEp === true && s.kakudo !== "G" && _snCloseSig(s); }   // 2026-12-14 確度Cは当てない
 function _kakudoOf(s) { var k = s && s.kakudo; return (k === "A" || k === "B" || k === "C" || k === "D" || k === "E" || k === "F" || k === "G") ? k : null; }
 function _kdLbl(k) { var o = _KAKUDO.filter(function(x) { return x[0] === k; })[0]; return o ? o[1] : (k || ""); }   // 表示名（A+/A−/B+/B−/C/旧C/旧F）2026-12-08
 function _kdOld(k) { return k === "C" || k === "F"; }   // 廃止した確度（記録には残る）
@@ -10353,7 +10353,8 @@ function EntryRecordForm(_ref_erf) {
     fTags = _useStateE10[0], setFTags = _useStateE10[1];
   // 確定浮き足残り（OS1の確定で必ず終値エントリー）2026-11-25。既存の記録で closeEp が無いものは「OS1の終値に合わせる」を押すまで今のまま（fCsOn）。
   var _useStateCSO = useState(isEdit ? (initSig.closeEp === true || !_snCloseSig(initSig)) : true), fCsOn = _useStateCSO[0], setFCsOn = _useStateCSO[1];
-  var _fCloseSigT = _snCloseSigTags(fTags), _fCloseSig = _fCloseSigT && fCsOn;
+  var _useStateKD = useState(_kakudoOf(initSig)), fKakudo = _useStateKD[0], setFKakudo = _useStateKD[1];   // エントリー確度 A/B/C 2026-11-20（新規は未選択＝保存時に必須）   // 2026-12-14 確定浮き足残りの判定より前へ移動
+  var _fCloseSigT = _snCloseSigTags(fTags), _fCloseSig = _fCloseSigT && fCsOn && fKakudo !== "G";   // 2026-12-14 確度C（3分割）は確定待ちなし＝確定浮き足残りの決まり（終値で入る・補正なし）は当てない（ユーザー指示）
   // いま仮シグナルを選んでいるか＝保存時に算入フラグを強制する。
   // ⚠️fTags は上の useState で代入されるので、**この行より前に置くと var 巻き上げで undefined.some() になる**。
   var _fIsProv = fTags.length > 0 && fTags.every(_isProvT);   // 本シグナルが1つでもあれば算入 2026-11-09（ユーザー指示）
@@ -11524,7 +11525,6 @@ function EntryRecordForm(_ref_erf) {
   var _useStateCE = useState(isEdit ? initSig.ceOn === true : false),
     fCeOn = _useStateCE[0], setFCeOn = _useStateCE[1];
   var _fCeActive = !isEdit || typeof initSig.ceOn === "boolean" || fCeOn;
-  var _useStateKD = useState(_kakudoOf(initSig)), fKakudo = _useStateKD[0], setFKakudo = _useStateKD[1];   // エントリー確度 A/B/C 2026-11-20（新規は未選択＝保存時に必須）
   var _useStateBR = useState(initSig.bRatio != null ? _bRatioOf(initSig) : _bRatioDef(data, initSig.kakudo)), fBRatio = _useStateBR[0], setFBRatio = _useStateBR[1];   // Bの①の割合%（初期値＝設定 custom.bRatioDef）
   var _pickKakudo = function(k) {
     var _was = fKakudo === "B" || fKakudo === "C" || fKakudo === "D" || fKakudo === "F";
@@ -12208,7 +12208,7 @@ function EntryRecordForm(_ref_erf) {
       var _vm = [];
       var _ef = _epFormState;
       if (fTags.length === 0 && !fIsCustom) _vm.push("シグナル");
-      if (_fCloseSig && fThru !== true && fKakudo && _SN_CLOSE_KD.indexOf(fKakudo) < 0) _vm.push("エントリー確度（" + _SN_CLOSE_SIG + "は C・D だけ）");   // 2026-11-25
+      if (_fCloseSig && fThru !== true && fKakudo && _SN_CLOSE_KD.indexOf(fKakudo) < 0) _vm.push("エントリー確度（" + _SN_CLOSE_SIG + "は B−・C だけ）");   // 2026-11-25
       if (_ef.alpha == null || isNaN(_ef.alpha)) _vm.push("合計α値");
       if (_vapMode && fVap === "") _vm.push("VAP値");   // （続き）
       if (_vapMode && (fLevelPrice === "" || isNaN(parseFloat(fLevelPrice)))) _vm.push("基準ライン（最終EP＝基準ライン＋VAP値）");   // 予定EPが出せない記録を作らない 2026-10-08（ユーザー指示「EPも必須」）
@@ -13961,7 +13961,7 @@ function EntryRecordForm(_ref_erf) {
                 var _btn = (_c != null && (_gap != null || !_fCloseSig)) ? React.createElement("button", { type: "button", onClick: _csApply, style: { padding: "1px 8px", fontSize: 10.5, fontWeight: 800, border: "1px solid #EA580C", background: "#fff", color: "#C2410C", borderRadius: 5, cursor: "pointer" } }, "OS1の終値（" + _c + "円）に合わせる") : null;
                 return React.createElement("div", { style: _fs },
                   React.createElement("span", { style: { fontWeight: 800, color: "#C2410C" } }, "🕯 " + _SN_CLOSE_SIG),
-                  React.createElement("span", { style: { color: "#78716C" } }, _fCloseSig ? "OS1の確定を待って必ず終値で入る・基準ライン＝OS1の終値・VAP値0・補正なし・確度はC/D" : "この記録はまだ従来の計算です（合わせると OS1の終値で入る計算になります）"),
+                  React.createElement("span", { style: { color: "#78716C" } }, _fCloseSig ? "OS1の確定を待って必ず終値で入る・基準ライン＝OS1の終値・VAP値0・補正なし・確度はB−/C（Cは確定待ちなし＝ふつうの指値・VAP補正あり）" : "この記録はまだ従来の計算です（合わせると OS1の終値で入る計算になります）"),
                   _c == null ? React.createElement("span", { style: { color: "#B91C1C", fontWeight: 700 } }, "CAの1分足が読めないときは基準ラインにOS1の終値を手で入れてください") : null,
                   _btn);
               })() : null,
