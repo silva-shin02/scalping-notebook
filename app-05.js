@@ -6289,10 +6289,18 @@ function _elCollPickSince(data) { return (data && data.collPickSince) || null; }
 // 1記録の「枠」＝{key, stock, time, min(シグナル時刻の分), exitMin(手じまい時刻の分), hasEp, main}。母数外・時刻なしは null。
 //   noIncl=true は算入の判定を飛ばす（記録フォームのプレビュー用＝呼び出し側で算入を判定済み）2026-11-26。
 var _elCollToMin = function(t) { if (!t) return null; var m = String(t).match(/(\d{1,2})\s*[:：]\s*(\d{1,2})/); return m ? (Number(m[1]) * 60 + Number(m[2])) : null; };
+// 2026-12-14 仮シグナルの記録も時間被りの枠を占める（ユーザー決定）＝通常の記録と一緒に被りを判定。仮の記録自身の額は今までどおり合計に入らない。
+//   スルー・データ算入オフ・選定外の銘柄・VAP未設定は占めない。
+function _elCollProvOk(data, stock, date, s, scopeStock) {
+  if (!_elIsProvisional(s) || s.passThrough === true || s.includeInData === false) return false;
+  var r = { stock: stock, date: date, signal: s };
+  if (_elSelOutRec(data, r)) return false;
+  return scopeStock ? true : !_elVapUnsetRec(r);
+}
 function _elCollEntry(data, stock, date, sig, cut, scopeStock, noIncl) {
   var s = _compatSignal(sig);
   if (!_epIsV2(s)) return null;
-  if (!noIncl && !(scopeStock ? _elInclTotal(s) : _elInclTotalAmt(data, { stock: stock, date: date, signal: s }))) return null;
+  if (!noIncl && !(scopeStock ? _elInclTotal(s) : _elInclTotalAmt(data, { stock: stock, date: date, signal: s })) && !_elCollProvOk(data, stock, date, s, scopeStock)) return null;
   var mn = _elCollToMin(s.time);
   if (mn == null) return null;
   var _own = _epOwnAlpha(s);
