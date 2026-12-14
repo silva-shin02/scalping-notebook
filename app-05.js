@@ -3455,7 +3455,7 @@ function _vapLvBigRn(lv) {
   if (lv == null || lv === "") return false;
   var n = Number(lv);
   if (!isFinite(n) || n <= 0) return false;
-  return Math.round(n * 100) % 5000 === 0;   // 2026-11-20v 中RN（50円単位）も大RNと同じく対象（ユーザー指示）＝50円単位ちょうど（小数の誤差を避けて銭単位で判定）
+  return Math.round(n * 100) % 10000 === 0;   // 2026-12-14 中RN（50円単位）の例外はやめた（ユーザー指示）＝大RN（100円単位ちょうど）だけ。旧 2026-11-20v 中RN（50円単位）も大RNと同じく対象（ユーザー指示）＝50円単位ちょうど（小数の誤差を避けて銭単位で判定）
 }
 function _vapAdjExemptLv(lv, vapRead) {
   if (vapRead == null || vapRead === "" || Number(vapRead) !== 0) return false;
@@ -12567,7 +12567,7 @@ function EntryRecordForm(_ref_erf) {
       React.createElement("button", { type: "button", onClick: function() { setFEp2Adj(e.adj - 1); }, style: _bS("#FCD34D", "#92400E") }, "−"),
       React.createElement("b", { style: { minWidth: 30, textAlign: "center", color: e.adj ? "#B45309" : "#94A3B8" } }, (e.adj > 0 ? "+" : "") + e.adj + "円"),
       React.createElement("button", { type: "button", onClick: function() { setFEp2Adj(e.adj + 1); }, style: _bS("#FCD34D", "#92400E") }, "＋"),
-      fEp2Adj == null ? React.createElement("span", { style: { fontSize: 9.5, color: "#64748B", whiteSpace: "nowrap" } }, "自動" + (_vapLvBigRn(px) && e.auto >= 0 ? "（50円単位のためマイナス補正なし）" : "")) : React.createElement("button", { type: "button", onClick: function() { setFEp2Adj(null); }, style: _sub }, "自動に戻す")) : null;
+      fEp2Adj == null ? React.createElement("span", { style: { fontSize: 9.5, color: "#64748B", whiteSpace: "nowrap" } }, "自動" + (_vapLvBigRn(px) && e.auto >= 0 ? "（100円単位のためマイナス補正なし）" : "")) : React.createElement("button", { type: "button", onClick: function() { setFEp2Adj(null); }, style: _sub }, "自動に戻す")) : null;
     var rnEl = (e.tier || e.rn) ? React.createElement("div", { title: "EP②の株価（直上VAP＋補正）がちょうどRNのときに足す補正（円）。新規は設定の値が自動で入ります", style: { display: "inline-flex", alignItems: "center", gap: 4, padding: "3px 8px", borderRadius: 6, background: e.rn ? "#EFF6FF" : "#F8FAFC", border: "1px solid " + (e.rn ? "#BFDBFE" : "#E2E8F0"), fontSize: 11 } },
       React.createElement("span", { style: { color: "#1D4ED8", fontWeight: 800 } }, "RN補正" + (e.tier ? "（" + _rnTierLabel(e.tier) + "）" : "")),
       React.createElement("button", { type: "button", onClick: function() { setFEp2Rn(e.rn - 1); }, style: _bS("#BFDBFE", "#1D4ED8") }, "−"),

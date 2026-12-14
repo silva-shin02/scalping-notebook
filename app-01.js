@@ -1622,6 +1622,29 @@ function migrateData(d) {
       d._migVapAdjExMid1120 = true;
     } catch(e) { console.warn("[migrateData] vapAdjExMid1120 error:", e); }
   }
+  // 【一回性 _migVapAdjNoMid1214・2026-12-14】VAP補正の中RNの例外をやめた（ユーザー指示・過去の記録も新しい決まりで）。
+  //   基準ラインが中RN（50円単位で100円単位でない）×VAP値0円・実エントリー以外・補正が未設定（vapAdj なし＝例外で外れていた／自動）の記録に、設定の補正値（custom.vapAdj・マイナスのときだけ）を一括反映の扱いで付ける。手で入れた補正は触らない。
+  if (!d._migVapAdjNoMid1214 && typeof _vapOf === "function" && typeof _vapWorld === "function" && typeof _vapAdjOf === "function") {
+    try {
+      var _nmA = 0, _nmAdj = (d.custom && d.custom.vapAdj != null && d.custom.vapAdj !== "" && !isNaN(Number(d.custom.vapAdj))) ? Number(d.custom.vapAdj) : (typeof _VAP_ADJ_DEF === "number" ? _VAP_ADJ_DEF : 0);
+      if (_nmAdj < 0 && d.charts && typeof d.charts === "object") {
+        Object.keys(d.charts).forEach(function(ck) {
+          var c = d.charts[ck], i = ck.lastIndexOf("_"); if (!c || !Array.isArray(c.signals) || i < 0 || !_vapWorld(ck.slice(i + 1))) return;
+          c.signals.forEach(function(s) {
+            if (!s || s.entered === true) return;
+            var v = _vapOf(s); if (v !== 0) return;
+            var lc = Math.round(Number(s.levelPrice) * 100); if (!isFinite(lc) || lc <= 0 || lc % 5000 !== 0 || lc % 10000 === 0) return;
+            if (s.vapAdj != null && s.vapAdj !== "") return;
+            var rn = (typeof _rnAdjOf === "function") ? _rnAdjOf(s) : 0;
+            s._vapNoMidOrig = { alphaVal: s.alphaVal, baseAlphaVal: s.baseAlphaVal };
+            s.vapAdj = _nmAdj; s.vapAdjBatch = true; s.alphaVal = v + _nmAdj + rn; s.baseAlphaVal = s.alphaVal; _nmA++;
+          });
+        });
+      }
+      if (_nmA) console.log("[migrateData] vapAdjNoMid1214: 中RN×VAP0円に補正 " + _nmA + "件");
+      d._migVapAdjNoMid1214 = true;
+    } catch(e) { console.warn("[migrateData] vapAdjNoMid1214 error:", e); }
+  }
   // 【一回性 _migKakudoDE1122・2026-11-22】確度Dを「Cの分割」に作り替えるため、これまでのD（株数を抑えて全株）をEへ（ユーザー指示）。
   //   記録（charts[*].signals[*].kakudo）と EPナビの保存EP（charts[*].epNavi[*].kakudo）の "D" を "E" に。株数(dShares)・設定 custom.dSharesDef はそのまま（Eが使う）。
   if (!d._migKakudoDE1122) {
