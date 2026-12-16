@@ -5517,7 +5517,7 @@ function _EpnKakudoBox(p) {
       };
       return React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 3 } },
         React.createElement("div", { style: { color: c.fg, fontWeight: 800 } }, "割合 ①2：②3：③5（合計1000株）"),
-        React.createElement("div", { style: { color: c.fg, fontWeight: 700 } }, "EP①（基準ライン） " + (p.ep != null ? p.ep + "円" : "—") + "　2割・200株"),   // 2026-12-11 入力中は上から①→②→③（ユーザー指示・早見カードは高い順のまま）
+        React.createElement("div", { style: { color: c.fg, fontWeight: 700 } }, "EP①（基準ライン） " + (p.ep != null ? p.ep + "円" : "—") + "　2割・200株"),   // 2026-12-11 入力中は上から①→②→③（ユーザー指示・2026-12-16 早見カードも①②③）
         _gRow("g2Px", "EP②（直上VAP①）", g2, p.onG2Px, f2, p.ep, "#0E7490", "#67E8F9", "3割・300株"),
         _gRow("g3Px", "EP③（直上VAP②）", g3, p.onG3Px, f3, f2 != null ? f2 : p.ep, "#7E22CE", "#D8B4FE", "5割・500株"));
     })() : null,
@@ -5541,7 +5541,7 @@ function _EpnKakudoCard(p) {
   var tp = (e.ceTopPx != null && e.ceTopPx !== "") ? Number(e.ceTopPx) : null;
   var _fin = function(v) { if (v == null || isNaN(v)) return null; var adj = (p.vap && e.base != null && e.base !== "") ? _ceTopVapAdj(e.vapAdj, _vapAdjExemptLv(e.level, e.base), v) : 0; return Math.round((v + adj) * 100) / 100; };   // 直上VAPにVAP補正（記録フォームと同じ）2026-11-25
   var rows = [];
-  var _legV = {};   // 2026-12-10 EPの並びを上から高い順にするため値を控える
+  var _legV = {};
   var _leg = function(key, lbl, val, w10, col) {
     _legV[key] = (val == null || val === "" || isNaN(Number(val))) ? null : Number(val);
     return React.createElement("div", { key: key, style: { display: "flex", alignItems: "baseline", gap: 6, flexWrap: "wrap", fontWeight: 800, color: col, lineHeight: 1.25 } },
@@ -5579,12 +5579,7 @@ function _EpnKakudoCard(p) {
   } else if (k === "A") {
     rows.push(_leg("1", "EP①", e.ep, 10, c.fg));
   }
-  // 2026-12-10 EPは上から高い順（ユーザー指示）：買いは③②①の順。後のEPが①より安い（売り）ときは並べ替えず①が上
-  if (rows.length > 1) {
-    var _v0 = _legV["1"], _sell = false;
-    if (_v0 != null) Object.keys(_legV).forEach(function(kk) { if (kk !== "1" && _legV[kk] != null && _legV[kk] < _v0) _sell = true; });
-    if (!_sell) rows.reverse();
-  }
+  // 2026-12-16 EPは上から①②③の順（ユーザー指示・2026-12-10 の高い順をやめた）
   // 2026-12-10 🛑 推奨損切りライン（上限2万円・全部入った前提）＝いちばん下のEPの下
   (function() {
     var _s1 = k === "F" ? _dSharesOf(e) : w * 10, legs = null, ep = _px(e.ep);
