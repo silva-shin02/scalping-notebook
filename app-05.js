@@ -11710,6 +11710,13 @@ function EntryRecordForm(_ref_erf) {
   // 2026-12-02b 選定外の銘柄（見出しの右に橙の札・見逃しは選べない＝見送り扱い）
   var _fSelOutCand = !!(fStock && fDate && _elSelOutRec(data, { stock: fStock, date: fDate }));
   var _fSkipOn = !fEntered && fThru !== true;   // 2026-11-29f 要審議はチェック欄（4択とは別）＝要審議でも見送り/見逃しは見送り/見逃し
+  // 2026-12-16 選定外の銘柄の新規記録は「選定外のためEできず」を初期で選んでおく（ユーザー指示）。手で選ぶ前に選定銘柄へ変えたら未選択に戻す（選定銘柄は今までどおり必須）
+  var _selOutAutoRef = useRef(false);
+  useEffect(function() {
+    if (isEdit) return;
+    if (_fSelOutCand && !fEntPicked) { _selOutAutoRef.current = true; setFEntPicked(true); setFMissed(false); setFEntered(false); setFThru(false); setFItemId(null); }
+    else if (!_fSelOutCand && _selOutAutoRef.current && fEntPicked && !fEntered && fThru !== true) { _selOutAutoRef.current = false; setFEntPicked(false); }
+  }, [_fSelOutCand]);
   var _uMissed = useState(initSig.missed === true), fMissed = _uMissed[0], setFMissed = _uMissed[1];   // 見逃し（気づかなかった）2026-11-29e
   var _uEntPk = useState(!!isEdit), fEntPicked = _uEntPk[0], setFEntPicked = _uEntPk[1];   // 新規は実エントリーの選択が必須 2026-11-29e
   var _fMw = (fMissed && !_fSelOutCand) ? "見逃し" : "見送り";
@@ -14374,7 +14381,7 @@ function EntryRecordForm(_ref_erf) {
             disabled: _dis,
             onClick: function() {
               if (_dis) return;
-              setFEntPicked(true);
+              setFEntPicked(true); _selOutAutoRef.current = false;
               var _m00 = mode;
               if (mode === "m" || mode === "n") setFMissed(mode === "m");
               var _m0 = mode; if (mode === "m") mode = "n";   // 見逃しは見送りと同じ動き（missed だけ違う）
