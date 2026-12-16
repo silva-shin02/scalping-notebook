@@ -4021,6 +4021,10 @@ function _elSelOutRec(data, r) {
 //   ありは今までどおり数える。選定外かどうかは保存せず毎回その日の選定から判定（_elSelOutSig）。
 // 2026-12-16 銘柄の表の合計だけは選定外の記録も入れる（スルー除く・ユーザー指示「選定外銘柄であっても合計額などは計算・表示」）。全銘柄・カレンダー・月間などは今までどおり入れない。
 function _elInclTotalStk(s) { return _elInclTotal(s) || (!!s && s.passThrough !== true && _elSelOutSig(s)); }
+// 2026-12-16b 合計に入れた記録がすべて選定外なら、その合計の字は薄く（ユーザー指示）
+var _SN_SELOUT_FADE = { opacity: 0.45 };
+function _elSelOutAllRecs(recs) { var l = (recs || []).filter(function(r) { return r && _elInclTotalStk(r.signal); }); return l.length > 0 && l.every(function(r) { return !_elInclTotal(r.signal) && _elSelOutSig(r.signal); }); }
+function _elSelOutFade(recs) { return _elSelOutAllRecs(recs) ? _SN_SELOUT_FADE : null; }
 function _elSelOutSkip(s) { return !!s && s.entered !== true && _elSelOutSig(s); }
 function _elSelOutSig(s) {
   var d = _SN_SEL_DATA;
