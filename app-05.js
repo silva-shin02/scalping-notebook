@@ -4503,6 +4503,7 @@ function _epResolve(s, alpha) {
     if (_epHit(s, legs[i].h, alpha)) {
       // 2026-11-26 旧フォームは同値（高値＝α）を届いた扱いにして確定待ちの足（ceIdx）を手前の同値の足で保存していた。その足が同値で届いていなければ、実際に最初に届いたこの足を確定待ちの足として扱う（ユーザー指摘）
       var _ceShift = !_ceSeen && s.ceOn === true && s.ceIdx != null && s.ceIdx < i && legs[s.ceIdx] && legs[s.ceIdx].h != null && Number(legs[s.ceIdx].h) === Number(alpha) && !_epHit(s, legs[s.ceIdx].h, alpha);
+      if (!_ceShift && !_ceSeen && _EP_EQ_LOOSE && s.ceOn === true && (s.ceIdx == null || s.ceIdx > i) && legs[i].h != null && Number(legs[i].h) === Number(alpha)) _ceShift = true;   // 2026-12-16 「同値で約定していたら」の仮の計算：同値で届いた足を確定待ちの足に（保存の確定待ちの足は同値を数えずに決めたもの・ユーザー指摘「②が確定待ちせず基準ラインで入っていた」）
       _ceSeen = true;
       if (_ceOk && (_epCeBar(s, i) || _ceShift)) {
         var _tp = _epCeTopRel(s);
