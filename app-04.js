@@ -7505,7 +7505,7 @@ function DayView(_ref57) {
       //   カレンダー(_snDailyPnlMap)・記録帳(_elTotAccum)は既に除外済みで、同じ日に2つの額が出ていた。
       //   銘柄別展開(amtScope=false)はその銘柄自身の表なので従来どおり除外しない。
       // ⚠️**合計ループより前に置くこと**＝var は巻き上げで名前だけ先にできて値は undefined なので、下に置くとループが落ちる。
-      var _amtOkPb = function(r) { return amtScope ? (_elInclTotalAmt(data, r) && _elAmtRecOk(r)) : (_elInclTotal(r.signal) && !_elVapUnsetRec(r)); };
+      var _amtOkPb = function(r) { return amtScope ? (_elInclTotalAmt(data, r) && _elAmtRecOk(r)) : (_elInclTotalStk(r.signal) && !_elVapUnsetRec(r)); };   // 2026-12-16 銘柄の表は選定外も合計に
       var _totReal = null, _totPlan = null, _totHold = null;
       var _totRealP100 = null, _totRealHasSh = false;   // 2026-08-04 実現損益の下段（1000株換算）用。_totRealは従来どおり実額の合計。
       var _totRealCnt = 0, _totPlanCnt = 0, _totHoldCnt = 0;

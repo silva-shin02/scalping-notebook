@@ -4019,6 +4019,8 @@ function _elSelOutRec(data, r) {
 // 2026-12-02b 選定外の銘柄の記録（ユーザー決定・作り直し）：選定外は実エントリーの選択肢ではなく自動の印（フォームの見出しの右に橙の「選定外」・外せない）。
 //   実エントリーは あり（本当に入った）／見送り／スルー から選ぶ（見逃しは選べない）。選定外の見送り・スルーは選定銘柄の集計（月間・週間の内訳・見送りコスト・理由・判断の精度）に入れない。
 //   ありは今までどおり数える。選定外かどうかは保存せず毎回その日の選定から判定（_elSelOutSig）。
+// 2026-12-16 銘柄の表の合計だけは選定外の記録も入れる（スルー除く・ユーザー指示「選定外銘柄であっても合計額などは計算・表示」）。全銘柄・カレンダー・月間などは今までどおり入れない。
+function _elInclTotalStk(s) { return _elInclTotal(s) || (!!s && s.passThrough !== true && _elSelOutSig(s)); }
 function _elSelOutSkip(s) { return !!s && s.entered !== true && _elSelOutSig(s); }
 function _elSelOutSig(s) {
   var d = _SN_SEL_DATA;
@@ -12842,7 +12844,8 @@ function EntryRecordForm(_ref_erf) {
             _c.sigDetails2 = _all;
             return _c;
           };
-          return React.createElement("div", { key: "det_" + _dt, style: { margin: "0 0 6px 12px", padding: "7px 9px", borderLeft: "2px solid #FDBA74", background: "#FFFBF5" } },
+          var _cmBoxOut = null;   // 2026-12-16 共通の箱（最初のシグナルのときだけ中で作る）
+          var _detEl = React.createElement("div", { key: "det_" + _dt, style: { margin: "0 0 6px 12px", padding: "7px 9px", borderLeft: "2px solid #FDBA74", background: "#FFFBF5" } },
             React.createElement("div", { style: { fontSize: 11, color: "#9A3412", fontWeight: 700, marginBottom: 5 } }, "└ " + _dt + " の詳細（" + _elSigSecs(data, _dt).filter(function(x) { return x.req; }).map(function(x) { return x.num; }).join("") + "は必須）",
               React.createElement("span", { style: { fontSize: 9, color: "#C4B5A4", fontWeight: 600, marginLeft: 6 } }, "チップをドラッグで並び替え（同セクション内）"),
               // ①基準ラインのオンオフ 2026-12-08（ユーザー指示「シグナルによって基準ラインは不要・トグルで」）＝custom.sigSecLabels[シグナル].bHide。過去記録の値は残す。
@@ -13146,9 +13149,33 @@ function EntryRecordForm(_ref_erf) {
                 React.createElement("div", { style: { fontSize: 11, fontWeight: 800, color: tf === "1" ? "#0369A1" : "#7C3AED", marginBottom: 4 } }, tf + "分足", _miss ? React.createElement("span", { style: { marginLeft: 5, fontSize: 9, color: "#DC2626" } }, "未") : null),
                 (function() { var _se = _secsAll.map(function(sc, i) { return _rowTfs(sc).length > 1 ? React.createElement(React.Fragment, { key: "s" + sc.key + tf }, _renderSec(sc, i, tf)) : null; }); return _snlPanel(_dt, tf, _curSec, _se) || _se; })());
             });
-            return _shared.concat([_caHead]).concat(_panels);
+            // 2026-12-16 シグナルを複数選んだら、チャート・起点・通過ライン（全シグナルで同じ値）は共通の箱1つだけ（最初のシグナルの前）・各シグナルの詳細はシグナルごとの欄だけ（ユーザー指示）
+            var _cmTags = fTags.filter(function(t) { var kk = _elKitenKey(custom, t); return _elSigSecs(data, t).some(function(sc) { return sc.key === kk; }); });
+            if (_cmTags.length < 2 || _cmTags.indexOf(_dt) < 0) return _shared.concat([_caHead]).concat(_panels);
+            var _isCm = function(sc) { return sc.key === _ktK || sc.key === "p"; };
+            var _own = _EL_TFS.map(function(tf) {
+              var _se = _secsAll.map(function(sc, i) { return (_rowTfs(sc).length > 1 && !_isCm(sc)) ? React.createElement(React.Fragment, { key: "o" + sc.key + tf }, _renderSec(sc, i, tf)) : null; }).filter(Boolean);
+              if (!_se.length) return null;
+              return React.createElement("div", { key: "own" + tf, style: { margin: "4px 0 6px" } },
+                React.createElement("div", { style: { fontSize: 11, fontWeight: 800, color: tf === "1" ? "#0369A1" : "#7C3AED", marginBottom: 2 } }, tf + "分足"), _se);
+            }).filter(Boolean);
+            if (_cmTags[0] === _dt) {
+              var _tfU = []; _cmTags.forEach(function(t) { String((fSigTf || {})[t] || "").split(",").forEach(function(v) { if ((v === "1" || v === "5") && _tfU.indexOf(v) < 0) _tfU.push(v); }); });
+              var _tfC = _EL_TFS.filter(function(tf) { return !_tfU.length || _tfU.indexOf(tf) >= 0; });   // 選んだ分足を全部（未選択なら両方）
+              var _cmPanels = _tfC.map(function(tf) {
+                var _miss = _tfMissing(tf);
+                return React.createElement("div", { key: "cmp" + tf, style: { margin: "6px 0 8px", padding: "6px 8px", border: "1px solid #FED7AA", borderRadius: 8, background: "#fff" } },
+                  React.createElement("div", { style: { fontSize: 11, fontWeight: 800, color: tf === "1" ? "#0369A1" : "#7C3AED", marginBottom: 4 } }, tf + "分足", _miss ? React.createElement("span", { style: { marginLeft: 5, fontSize: 9, color: "#DC2626" } }, "未") : null),
+                  (function() { var _se = _secsAll.map(function(sc, i) { return (_rowTfs(sc).length > 1 && _isCm(sc)) ? React.createElement(React.Fragment, { key: "c" + sc.key + tf }, _renderSec(sc, i, tf)) : null; }); return _snlPanel(_dt, tf, _curSec, _se) || _se; })());
+              });
+              _cmBoxOut = React.createElement("div", { key: "cmbox", style: { margin: "0 0 6px 12px", padding: "7px 9px", borderLeft: "2px solid #0EA5E9", background: "#F8FCFF" } },
+                React.createElement("div", { style: { fontSize: 11, color: "#0369A1", fontWeight: 800, marginBottom: 2 } }, "└ チャート・起点・通過ライン（" + _cmTags.join("・") + " 共通）"),
+                _caHead, _cmPanels);
+            }
+            return _shared.concat(_own);
             })()
           );
+          return _cmBoxOut ? React.createElement(React.Fragment, { key: "detw_" + _dt }, _cmBoxOut, _detEl) : _detEl;
         })
       ) : null,
       // ④ ライン併存ルール欄は廃止（2026-07-16）＝新規記録で〇にできない。過去の signal.lineCoexist は保存したまま（記録表のα値セル_elAlphaTypeCellの「併存」バッジで識別）。基本α自動1入力の効果も無効化（fLineCoexist stateはinitSigからそのまま保存＝過去値保持）。
