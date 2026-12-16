@@ -4509,7 +4509,7 @@ function _epResolve(s, alpha) {
         var _tp = _epCeTopRel(s);
         if (_tp != null && _tp > Number(alpha) && _epTopHit(s, legs[i].h, _tp, alpha)) { ce = true; top = true; px = _tp; epIdx = i; break; }   // 直上VAPに届いた＝即エントリー
         var _cc = legs[i].c;
-        if (_cc != null && !(Number(_cc) > Number(alpha))) { skipIdx = i; if ((s.kakudo === "B" || s.kakudo === "F") && s._epFrom == null) _to = Math.min(_to, i + 2); continue; }   // 確定足の終値がα以下＝その足では入らない。2026-11-24 確度BのEP②は次の足1本だけα値で待ち、届かなければ未達（ユーザー指示・C・Dの①は従来どおりOS3まで）
+        if (_cc != null && !(Number(_cc) > Number(alpha))) { skipIdx = i; if ((s.kakudo === "B" || s.kakudo === "F" || s.kakudo === "G") && s._epFrom == null) _to = Math.min(_to, i + 2); continue; }   // 確定足の終値がα以下＝その足では入らない。2026-11-24 確度BのEP②は次の足1本だけα値で待ち、届かなければ未達（ユーザー指示・C・Dの①は従来どおりOS3まで）
         if (_cc != null) { ce = true; px = Number(_cc); var _noI = _epNxOpenAt(s, legs, i); if (_noI) { ceBar = i; epIdx = _noI.idx; px = _noI.px; nx = true; break; } }   // 終値未入力は従来どおりα値で約定（保存時は必須）。2026-11-30 次の足の始値が分かればその足で始値約定
       }
       epIdx = i; break;
@@ -7551,7 +7551,7 @@ function _elTriDef(s, alpha) {
   var key = (_EP_EQ_LOOSE ? "L" : "") + A;
   var m = _EL_TRI_CACHE ? _EL_TRI_CACHE.get(s) : null;
   if (m && Object.prototype.hasOwnProperty.call(m, key)) return m[key];
-  var sA = Object.assign({}, s, { ceOn: undefined, _splitPart: 1 }), r1 = _epResolve(sA, A), ok1 = !!(r1 && r1.epIdx >= 0 && r1.judge === "ok");
+  var sA = Object.assign({}, s, { ceOn: s.ceOn === true ? true : undefined, _splitPart: 1 }), r1 = _epResolve(sA, A), ok1 = !!(r1 && r1.epIdx >= 0 && r1.judge === "ok");
   var legs = [{ s: sA, a: A, w: _G_W[0], px: null }];
   [s.g2Px, s.g3Px].forEach(function(px, i) {
     var a = _gRel(s, px), L = { s: null, a: a, w: _G_W[i + 1], px: (px == null || px === "") ? null : Number(px), le1: false };
@@ -11538,7 +11538,7 @@ function EntryRecordForm(_ref_erf) {
   var _gLv0 = (fLevelPrice !== "" && fLevelPrice != null && !isNaN(Number(fLevelPrice))) ? Number(fLevelPrice) : null;
   var fG2Px = fG2Raw != null ? fG2Raw : (_gLv0 != null ? String(Math.round((_gLv0 + 10) * 100) / 100) : "");
   var fG3Px = fG3Raw != null ? fG3Raw : ((fG2Px !== "" && !isNaN(Number(fG2Px))) ? String(Math.round((Number(fG2Px) + 10) * 100) / 100) : "");
-  var _gStep = function(cur, set, d) { var b0 = parseFloat(cur) || 0; set(String(Math.max(0, Math.round((b0 + d) * 100) / 100))); };
+  var _gStep = function(cur, set, d) { set(function(prev) { var b0 = parseFloat(prev != null && prev !== "" ? prev : cur) || 0; return String(Math.max(0, Math.round((b0 + d) * 100) / 100)); }); };   // 2026-12-16 押したままの連続増減が1円で止まっていた（古い値を足し続けていた）＝前の値から足す（ユーザー指摘）
   var _gNum = function(v) { return (fKakudo === "G" && v !== "" && v != null && !isNaN(Number(v))) ? Number(v) : null; };
   var _fBR = fKakudo === "F" ? _fRatioOfSh(_dSharesClamp(fDShares)) : fBRatio;   // 2026-12-07 F の割合＝EP①の株数÷1000（合計はAと同じ1000株）
   var _useStateCER = useState(Array.isArray(initSig.ceReasons) ? initSig.ceReasons.slice() : []),   // 確定待ちの理由（選択肢）2026-10-19
@@ -14003,6 +14003,13 @@ function EntryRecordForm(_ref_erf) {
                       React.createElement("span", { key: "s0", style: Object.assign({}, _cellS, { color: "#78716C", fontWeight: 700, whiteSpace: "nowrap" }) }, "200株"),
                       React.createElement("div", { key: "i0", style: _cellS }, _lvPriceBox("lv_os"), _vp ? _vp.vap : null),
                       React.createElement("div", { key: "f0", style: _cellS }, _vp ? _vp.ep : null),   // 2026-12-16 上から①→②→③（ユーザー指示）
+                      React.createElement("div", { key: "ce0", style: { gridColumn: "1 / -1", display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", paddingLeft: 12 } },   // 2026-12-16 ①の確定待ち（オンオフ）・直上VAP（ユーザー指示）
+                        React.createElement("span", { role: "switch", "aria-checked": !!fCeOn, onClick: function() { var on = !fCeOn; setFCeOn(on); if (on) setFCeTopOn(true); }, title: "オン：①は確定待ち（届いた足の確定を待つ・終値が基準ラインより上なら次の足の始値で入る・以下なら次の足1本だけ基準ラインで待つ）。直上VAPがオンなら、確定を待つ間に直上VAPまで上がったらその値で入る。オフ：基準ラインの指値。",
+                          style: { display: "inline-flex", alignItems: "center", gap: 6, cursor: "pointer", userSelect: "none", fontSize: 11, fontWeight: 700, color: fCeOn ? "#0E7490" : "#94A3B8" } },
+                          React.createElement("span", { style: { position: "relative", display: "inline-block", width: 34, height: 18, borderRadius: 9, background: fCeOn ? "#0E7490" : "#CBD5E1", flexShrink: 0 } },
+                            React.createElement("span", { style: { position: "absolute", top: 2, left: fCeOn ? 18 : 2, width: 14, height: 14, borderRadius: "50%", background: "#fff", boxShadow: "0 1px 2px rgba(0,0,0,.3)" } })),
+                          "①確定待ち " + (fCeOn ? "オン" : "オフ")),
+                        fCeOn ? _topP[0] : null, fCeOn ? _topP[1] : null, fCeOn ? _ciNode : null),
                       _legCells(1, "EP②（直上VAP①・指値）", 300, fG2Px, setFG2Px),
                       _legCells(2, "EP③（直上VAP②・指値）", 500, fG3Px, setFG3Px))),
                   // 2026-12-10 🛑 推奨損切りライン（上限2万円・①②③全部入った前提）
