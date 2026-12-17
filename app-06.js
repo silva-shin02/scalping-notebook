@@ -2367,7 +2367,7 @@ function _ElGSplitSection(props) {
   var head = React.createElement("div", { key: "h", style: { marginBottom: 8 } }, props.modeRow,
     React.createElement("div", { style: { fontSize: 12.5, fontWeight: 800, color: "#1A1714" } }, "⚖ Cの割合 ― ①基準ライン・②直上VAP①・③直上VAP② に何:何:何で分けるか（合計1000株）"),
     React.createElement("div", { style: { fontSize: 10, color: "#78716C", marginTop: 3, lineHeight: 1.6 } },
-      "対象＝確度Cの記録だけです。各記録で「①だけ」「②だけ」「③だけ」で入った想定損益（②③は①が入った足と次の足だけ指値・入らなければ0円）を出し、①②③を1割刻み（どれも1割以上・合計10割）の36通りで混ぜて比べます。今の割合は 2:3:5 です。"));
+      "対象＝確度Cの記録だけです。各記録で「①だけ」「②だけ」「③だけ」で入った想定損益（②③は①が入った足から次足期待度を×にした足まで指値・入らなければ0円）を出し、①②③を1割刻み（どれも1割以上・合計10割）の36通りで混ぜて比べます。今の割合は 2:3:5 です。"));
   if (!ok.length) return React.createElement("div", null, head, React.createElement("div", { style: { color: "#bbb", textAlign: "center", padding: "16px 0", fontSize: 12 } }, "対象の記録がありません"));
   var combos = [];
   for (var a1 = 1; a1 <= 8; a1++) for (var a2 = 1; a2 <= 8; a2++) { var a3 = 10 - a1 - a2; if (a3 >= 1) combos.push([a1, a2, a3]); }
@@ -2395,8 +2395,8 @@ function _ElGSplitSection(props) {
     var legend = React.createElement("div", { style: { display: "flex", gap: 10, flexWrap: "wrap", fontSize: 10.5, color: "#57534E" } },
       _cols.map(function(c) { return React.createElement("span", { key: c[0], style: { display: "inline-flex", alignItems: "center", gap: 3 } }, React.createElement("span", { style: { width: 9, height: 9, borderRadius: 2, background: c[2], display: "inline-block" } }), c[1] + " " + kd[c[0]] + "件（" + _pct(N ? kd[c[0]] / N : null) + "）"); }));
     var _st = function(j) {
-      var o = { hit: 0, at0: 0, at1: 0, miss: 0, cond: 0, le1: 0, nopx: 0, sh: [] };
-      ok.forEach(function(r) { var x = r.x, s = x.st ? x.st[j] : null; if (!s) return; o[s]++; if (s === "hit") { if (x.at[j] === 0) o.at0++; else if (x.at[j] === 1) o.at1++; } if (s === "miss" && x.short[j] != null) o.sh.push(x.short[j]); });
+      var o = { hit: 0, at0: 0, at1: 0, at2: 0, miss: 0, cond: 0, le1: 0, nopx: 0, sh: [] };
+      ok.forEach(function(r) { var x = r.x, s = x.st ? x.st[j] : null; if (!s) return; o[s]++; if (s === "hit") { if (x.at[j] === 0) o.at0++; else if (x.at[j] === 1) o.at1++; else if (x.at[j] >= 2) o.at2++; } if (s === "miss" && x.short[j] != null) o.sh.push(x.short[j]); });
       o.sh.sort(function(a, b) { return a - b; });
       o.avg = o.sh.length ? o.sh.reduce(function(a, b) { return a + b; }, 0) / o.sh.length : null;
       o.med = o.sh.length ? o.sh[Math.floor((o.sh.length - 1) / 2)] : null;
@@ -2407,11 +2407,11 @@ function _ElGSplitSection(props) {
     var _rth = function(t) { return React.createElement("th", { style: { padding: "4px 6px", fontSize: 10, color: "#9A9186", fontWeight: 700, borderBottom: "1px solid #E4DFD7", whiteSpace: "nowrap", textAlign: "right" } }, t); };
     var _rtd = function(c, st) { return React.createElement("td", { style: Object.assign({ padding: "4px 6px", fontSize: 11, textAlign: "right", whiteSpace: "nowrap", borderTop: "1px solid #f0ede8", fontVariantNumeric: "tabular-nums" }, st || {}) }, c); };
     var t1 = React.createElement("table", { style: { borderCollapse: "collapse", width: "100%" } },
-      React.createElement("thead", null, React.createElement("tr", null, _rth(""), _rth("届いた"), _rth("到達率"), _rth("うち①の足"), _rth("うち次の足"), _rth("届かず"), _rth("届かず：あと平均"), _rth("あと中央値"), _rth("値段なし・①以下"))),
+      React.createElement("thead", null, React.createElement("tr", null, _rth(""), _rth("届いた"), _rth("到達率"), _rth("うち①の足"), _rth("うち次の足"), _rth("うち2本後以降"), _rth("届かず"), _rth("届かず：あと平均"), _rth("あと中央値"), _rth("値段なし・①以下"))),
       React.createElement("tbody", null, ["②", "③"].map(function(nm, j) {
         var o = S[j];
         return React.createElement("tr", { key: nm }, _rtd(nm, { textAlign: "left", fontWeight: 800, color: j ? "#7E22CE" : "#0E7490" }), _rtd(o.hit + "件"), _rtd(React.createElement("b", null, _pct(N ? o.hit / N : null))),
-          _rtd(o.at0 + "件（" + _pct(o.hit ? o.at0 / o.hit : null) + "）"), _rtd(o.at1 + "件（" + _pct(o.hit ? o.at1 / o.hit : null) + "）"),
+          _rtd(o.at0 + "件（" + _pct(o.hit ? o.at0 / o.hit : null) + "）"), _rtd(o.at1 + "件（" + _pct(o.hit ? o.at1 / o.hit : null) + "）"), _rtd(o.at2 + "件（" + _pct(o.hit ? o.at2 / o.hit : null) + "）"),
           _rtd((o.miss + o.cond) + "件"), _rtd(_yen(o.avg)), _rtd(_yen(o.med)), _rtd((o.nopx + o.le1) + "件", { color: "#A8A29E" }));
       })));
     var BK = [["0円（同値）", function(v) { return v <= 0; }], ["1〜2円", function(v) { return v > 0 && v <= 2; }], ["3〜5円", function(v) { return v > 2 && v <= 5; }], ["6〜10円", function(v) { return v > 5 && v <= 10; }], ["11〜20円", function(v) { return v > 10 && v <= 20; }], ["21円以上", function(v) { return v > 20; }]];
@@ -2424,7 +2424,7 @@ function _ElGSplitSection(props) {
       })));
     return React.createElement("div", { key: "reach", style: { marginBottom: 10, padding: "8px 10px", border: "1px solid #99F6E4", borderRadius: 10, background: "#F7FEFC" } },
       React.createElement("div", { style: { fontSize: 11.5, fontWeight: 800, color: "#0F766E" } }, "📶 ②③の到達（①が約定した " + N + "件" + (skipN.noep ? "・①未達 " + skipN.noep + "件は除く" : "") + "）"),
-      React.createElement("div", { style: { fontSize: 9.5, color: "#78716C", marginTop: 2 } }, "②③は①が入った足と次の足だけ指値で待ちます（①をその足で手じまいしたときは①の足だけ）。届いた足＝①の足か次の足か。あと何円＝届かなかった記録で、①の足と次の足の高値の高い方から②③の値段まで（同値は約定に数えないので0円）。値段なし・①以下＝②③の値段が無い記録と、①の約定値以下で入らない記録（到達率の母数には含む）。"),
+      React.createElement("div", { style: { fontSize: 9.5, color: "#78716C", marginTop: 2 } }, "②③は①が入った足から、次足期待度を×にした足まで指値で待ちます（その足も含む）。届いた足＝①の足から何本後か。あと何円＝届かなかった記録で、待った足の高値のいちばん高いところから②③の値段まで（同値は約定に数えないので0円）。値段なし・①以下＝②③の値段が無い記録と、①の約定値以下で入らない記録（到達率の母数には含む）。"),
       bar, legend,
       React.createElement("div", { style: { overflowX: "auto", marginTop: 6 } }, t1),
       React.createElement("div", { style: { overflowX: "auto", marginTop: 6 } }, t2));
