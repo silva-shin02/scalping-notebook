@@ -4498,7 +4498,7 @@ function _epResolve(s, alpha) {
   // 確度D の②（_elSplitDef が作る仮の記録・_epFrom＝①のEP足）2026-11-22：①が入った足から、①を持っている間（次足期待度○△）だけ指値を待つ。OS5まで。
   var _from = (s._epFrom != null) ? s._epFrom : 0, _to = (s._epFrom != null) ? legs.length : Math.min(3, legs.length);
   if (s._ceV && s._epTo != null) _to = Math.min(legs.length, Math.max(_to, s._epTo));
-  if (s._epToX != null) _to = Math.min(_to, s._epToX);   // 2026-12-08 確度C（3分割）の②③＝①の足と次の足だけ指値で待つ   // 2026-11-30 次の足の始値で入った仮の記録（EP足がOS4になることがある）
+  if (s._epToX != null) _to = Math.min(_to, s._epToX);   // 2026-12-08 （確度C の②③は 2026-12-17 から使っていない）   // 2026-11-30 次の足の始値で入った仮の記録（EP足がOS4になることがある）
   var nx = false, ceBar = -1;   // nx＝確定待ちで「次の足の始値」で入った・ceBar＝確定を待った足
   if (_ceOk && s.ceOn === true && s._epFrom == null && _snCloseEp(s)) {   // 2026-11-25 確定浮き足残り＝OS1の確定を待って必ず終値で入る（直上VAP・α判定なし）
     epIdx = 0; ce = true; px = (legs[0].c != null) ? Number(legs[0].c) : Number(alpha); _to = _from;
@@ -4811,7 +4811,7 @@ function _elAllCeAgg(rows) {
 // 2026-11-20z D（ユーザー要望）＝Aに近いが自信がない→株数を抑えて全株ここでエントリー（確定待ちしない＝計算はA）。株数＝signal.dShares（記録ごと・100株刻み・初期値＝設定 custom.dSharesDef・既定200株）。
 //   Dの損益は株数の分だけ縮める（ユーザー決定）＝1000株換算（×_SN_K）の代わりに ×株数/100（_elKWrap の _snKFac）。合計・分析・グレードもその額。記録の保存値は100株のまま（_snK100）。
 // 2026-11-22 D＝Cの分割（①確定待ちor直上VAP＋②さらに上の直上VAP＝指値・signal.ce2TopPx）・これまでのD（株数）はEへ（app-01 一回性 _migKakudoDE1122）。ボタンは文字だけ（ユーザー指示）。
-var _KAKUDO = [["A", "A+", "A+ 最終天井：基準ラインに全株（1000株）を指値（確定待ちしない）"], ["E", "A−", "A− Aに近いが自信なし：A+と同じ入り方で株数を抑える"], ["B", "B+", "B+ 分割：①基準ライン（指値）＋②確定待ちor直上VAP"], ["D", "B−", "B− 自信なしの分割：①確定待ちor直上VAP①＋②直上VAP②（指値）"], ["G", "C", "C 3分割：①基準ライン200株＋②直上VAP①300株＋③直上VAP②500株（2:3:5・②③は①の足と次の足だけ指値）"], ["C", "旧C", "旧C（廃止）：確定待ちor直上VAPのみ＝確度確認で付け直し"], ["F", "旧F", "旧F（廃止）：B+の①株数指定版＝確度確認で付け直し"]];   // 2026-12-08 表示名を刷新（保存値は A/E/B/D のまま・3分割は保存値 G を「C」と表示・旧C/旧Fは新規に選べない）
+var _KAKUDO = [["A", "A+", "A+ 最終天井：基準ラインに全株（1000株）を指値（確定待ちしない）"], ["E", "A−", "A− Aに近いが自信なし：A+と同じ入り方で株数を抑える"], ["B", "B+", "B+ 分割：①基準ライン（指値）＋②確定待ちor直上VAP"], ["D", "B−", "B− 自信なしの分割：①確定待ちor直上VAP①＋②直上VAP②（指値）"], ["G", "C", "C 3分割：①基準ライン200株＋②直上VAP①300株＋③直上VAP②500株（2:3:5・②③は①の足から次足期待度を×にした足まで指値）"], ["C", "旧C", "旧C（廃止）：確定待ちor直上VAPのみ＝確度確認で付け直し"], ["F", "旧F", "旧F（廃止）：B+の①株数指定版＝確度確認で付け直し"]];   // 2026-12-08 表示名を刷新（保存値は A/E/B/D のまま・3分割は保存値 G を「C」と表示・旧C/旧Fは新規に選べない）
 var _KAKUDO_COL = { G: { fg: "#0F766E", bg: "#CCFBF1", bd: "#5EEAD4" }, A: { fg: "#15803D", bg: "#DCFCE7", bd: "#86EFAC" }, B: { fg: "#C2410C", bg: "#FFEDD5", bd: "#FDBA74" }, C: { fg: "#57534E", bg: "#E7E5E4", bd: "#A8A29E" }, D: { fg: "#7E22CE", bg: "#F3E8FF", bd: "#D8B4FE" }, E: { fg: "#1D4ED8", bg: "#DBEAFE", bd: "#93C5FD" }, F: { fg: "#BE185D", bg: "#FCE7F3", bd: "#F9A8D4" } };
 function _kdSplit(k) { return k === "B" || k === "D" || k === "F"; }
 function _kdBLike(k) { return k === "B" || k === "F"; }   // F＝Bの株数版（入り方はBと同じ）2026-11-25
@@ -5015,7 +5015,7 @@ function _KakudoGuideTable(p) {
     ["E", "A+に近いが自信なし", "A+と同じ入り方で株数を抑える", eS + "株", "記録ごとに指定"],
     ["B", "分割", "①基準ライン（指値）＋②確定待ちor直上VAP", sh(bR), "割合 " + _bRatioLbl(bR)],
     ["D", "自信なしの分割", React.createElement("span", null, "①確定待ちor直上VAP①＋②直上VAP②（指値）", note("②は「①の約定値＋" + off + "円」にもできる")), sh(dR), "割合 " + _bRatioLbl(dR)],
-    ["G", "3分割", React.createElement("span", null, "①基準ライン＋②直上VAP①＋③直上VAP②（どれも指値）", note("②③は①が入った足と次の足だけ待つ")), "①200＋②300＋③500", "2:3:5（固定）"]
+    ["G", "3分割", React.createElement("span", null, "①基準ライン＋②直上VAP①＋③直上VAP②（どれも指値）", note("②③は①が入った足から、次足期待度を×にした足まで待つ")), "①200＋②300＋③500", "2:3:5（固定）"]
   ];
   var tbl = React.createElement("table", { style: { borderCollapse: "collapse", width: "100%" } },
     React.createElement("thead", null, React.createElement("tr", null, th("確度"), th("意味"), th("エントリー方法"), th("株数（1000株換算）"))),
@@ -5300,9 +5300,10 @@ function _elGSplitRow(s, alpha, cutLine) {
   if (r1.judge !== "ok") return { skip: "x", k0: r1.epIdx };
   var p = [], inn = [], at = [], sh = [], st = [];
   // 2026-12-11 ②③の到達：届いた足（0＝①の足・1＝次の足）・届かなかった記録は①の足と次の足の高値の高い方から②③の値段まであと何円か
-  var _nx1 = _epNextExpAt(T.legs[0].s, r1.epIdx), _hold1 = _nx1 === "○" || _nx1 === "△";   // ①をEP足で手じまいしたら次の足では待たない（_epResolve の _epHold0 と同じ）
+  var _lg = _epLegs(T.legs[0].s), _wk = [];   // 2026-12-17 待つ足＝①の足から、次足期待度を×にした足まで（_epResolve の _epHold0 と同じ）
+  for (var _k = r1.epIdx; _k < _lg.length; _k++) { _wk.push(_k); var _nxk = _epNextExpAt(T.legs[0].s, _k); if (_nxk !== "○" && _nxk !== "△") break; }
   st = []; sh = []; at = [];
-  var _lg = _epLegs(T.legs[0].s), _hs = (_hold1 ? [r1.epIdx, r1.epIdx + 1] : [r1.epIdx]).map(function(k) { return _lg[k] && _lg[k].h != null ? Number(_lg[k].h) : null; }).filter(function(x) { return x != null && !isNaN(x); });
+  var _hs = _wk.map(function(k) { return _lg[k] && _lg[k].h != null ? Number(_lg[k].h) : null; }).filter(function(x) { return x != null && !isNaN(x); });
   var _hiMax = _hs.length ? Math.max.apply(null, _hs) : null;
   for (var i = 0; i < 3; i++) {
     var L = T.legs[i], v = 0, hit = i === 0, rr = null;
@@ -7540,7 +7541,7 @@ function _elSplitDef(s, alpha) {
 }
 // ===== 確度C（3分割・保存値 "G"）2026-12-08（ユーザー指示）=====
 //   ①基準ライン（指値・Aと同じ・確定待ちなし）200株／②直上VAP①（signal.g2Px・株価）300株／③直上VAP②（signal.g3Px・株価）500株＝2:3:5固定・合計1000株。
-//   ②③は指値だけ・①が入った足と次の足の2本だけ待つ（_epToX）・①を持っている間だけ（_epHold0）・同値は未約定（_epHit）。①の約定値以下の値段は入らない。①が入らなければ②③も0円。
+//   ②③は指値だけ・①が入った足から、①を持っている間（次足期待度を×にした足まで・その足も含む・_epHold0）待つ（2026-12-17 ユーザー指示・旧＝①の足と次の足の2本だけ）・同値は未約定（_epHit）。①の約定値以下の値段は入らない。①が入らなければ②③も0円。
 //   VAP補正は直上VAPと同じ（_ceTopVapAdj）。計算は _elTriDef → _elHoldFinalParts／_elBMixWrap／_elBSplit／_elBSplitStage の G の枝（B・D の2分割の式は触らない）。
 var _G_W = [0.2, 0.3, 0.5];
 function _kdTri(k) { return k === "G"; }
@@ -7563,7 +7564,7 @@ function _elTriDef(s, alpha) {
     var a = _gRel(s, px), L = { s: null, a: a, w: _G_W[i + 1], px: (px == null || px === "") ? null : Number(px), le1: false };
     if (a != null && ok1) {
       if (!(a > Number(r1.px))) L.le1 = true;
-      else L.s = Object.assign({}, s, { ceOn: undefined, _epFrom: r1.epIdx, _epHold0: r1.epIdx, _epToX: r1.epIdx + 2, _splitPart: 2 + i, _eqOwn2: A === _epOwnAlpha(s) });   // 同値は「あり」で同値約定した記録だけ約定（①と同じ）2026-12-08
+      else L.s = Object.assign({}, s, { ceOn: undefined, _epFrom: r1.epIdx, _epHold0: r1.epIdx, _splitPart: 2 + i, _eqOwn2: A === _epOwnAlpha(s) });   // 同値は「あり」で同値約定した記録だけ約定（①と同じ）2026-12-08
     }
     legs.push(L);
   });
@@ -14000,7 +14001,7 @@ function EntryRecordForm(_ref_erf) {
                   _btn);
               })() : null,
               (_kdOpen && !_fCloseSig) ? _common : null,   // 2026-11-20l 基準ラインはVAP値のすぐ上へ（Bはオレンジの箱のEP①の中）・VAP欄があるときの右の最終EPは撤去（ユーザー指示）
-              !_kdOpen ? null : fKakudo === "G" ? (function() {   // 確度C（3分割・保存値 G）2026-12-08：①基準ライン＋②直上VAP①＋③直上VAP②（2:3:5・②③は①の足と次の足だけ指値）
+              !_kdOpen ? null : fKakudo === "G" ? (function() {   // 確度C（3分割・保存値 G）2026-12-08：①基準ライン＋②直上VAP①＋③直上VAP②（2:3:5・②③は①の足から次足期待度を×にした足まで指値）
                 var cG = _KAKUDO_COL.G, T = (_fVSig && !isNaN(_fAlpha)) ? _elTriDef(_fVSig, _fAlpha) : null, _lvN = parseFloat(fLevelPrice);
                 // 2026-12-09 ユーザー指示：②③の入力欄は①の基準ラインの欄と同じ大きさ・最終EPは各行の右（①②③で列をそろえる）・「基準ライン+〇円」の表記なし・①が入らないときは「未達」
                 var _pxIn = function(v, set, ph, lbl) {
@@ -14033,7 +14034,7 @@ function EntryRecordForm(_ref_erf) {
                   React.createElement("div", { style: _rowS },
                     React.createElement("span", { style: { fontWeight: 700, color: "#78716C" } }, "割合"),
                     React.createElement("span", { style: { fontWeight: 800, color: cG.fg, fontVariantNumeric: "tabular-nums" } }, "①200株：②300株：③500株（2:3:5・合計1000株）"),
-                    React.createElement("span", { style: { fontSize: 10, color: "#78716C" } }, "②③は指値だけ・①が入った足と次の足だけ待つ・初期値は基準ラインから+10円ずつ・同値は約定に数えない（実エントリー「あり」で同値約定した記録だけ約定）・VAP補正は直上VAPと同じ・入らなければ0円")),
+                    React.createElement("span", { style: { fontSize: 10, color: "#78716C" } }, "②③は指値だけ・①が入った足から次足期待度を×にした足まで待つ・初期値は基準ラインから+10円ずつ・同値は約定に数えない（実エントリー「あり」で同値約定した記録だけ約定）・VAP補正は直上VAPと同じ・入らなければ0円")),
                   React.createElement("div", { style: { borderTop: "1px dashed " + cG.bd, alignSelf: "stretch", width: "100%", height: 0 } }),
                   React.createElement("div", { style: { overflowX: "auto", maxWidth: "100%" } },
                     React.createElement("div", { style: { display: "grid", gridTemplateColumns: "max-content max-content max-content minmax(90px, 1fr)", columnGap: 10, rowGap: 6, alignItems: "center" } },

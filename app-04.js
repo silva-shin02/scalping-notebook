@@ -5502,7 +5502,7 @@ function _EpnKakudoBox(p) {
         style: { width: 78, padding: "1px 4px", fontSize: 11, fontWeight: 700, color: "#7E22CE", border: "1px solid #D8B4FE", borderRadius: 4, textAlign: "right", boxSizing: "border-box" } }),
       _sb2("▲", 1), _sb2("▼", -1),
       _f2 != null ? React.createElement("span", { style: { fontSize: 10, fontWeight: 800, color: _bad2 ? "#B91C1C" : "#7E22CE" } }, "→ 最終EP② " + _f2 + "円" + (p.lv != null ? "（基準ライン" + (_f2 - p.lv >= 0 ? "+" : "") + (Math.round((_f2 - p.lv) * 100) / 100) + "）" : "") + (_bad2 ? "（①以下）" : "")) : null) : null,
-    // 確度C（3分割 2:3:5）2026-12-09：①基準ライン200株・②直上VAP①300株・③直上VAP②500株（記録フォームと同じ・②③は①の足と次の足だけ指値）
+    // 確度C（3分割 2:3:5）2026-12-09：①基準ライン200株・②直上VAP①300株・③直上VAP②500株（記録フォームと同じ・②③は①の足から次足期待度を×にした足まで指値）
     k === "G" ? (function() {
       var _gN = function(v) { return (v === "" || v == null || isNaN(Number(v))) ? null : Number(v); };
       var g2 = _gN(p.g2Px), g3 = _gN(p.g3Px), f2 = p.g2Fin != null ? p.g2Fin : g2, f3 = p.g3Fin != null ? p.g3Fin : g3;
