@@ -5876,7 +5876,7 @@ function EpNaviPanel(_refEPN) {
         ((custom.provSignalTags || []).indexOf(e.tag) >= 0) ? React.createElement("span", { title: "仮シグナル", style: { marginLeft: 4, fontSize: 9.5, fontWeight: 800, color: "#15803D", background: "#DCFCE7", border: "1px solid #86EFAC", borderRadius: 4, padding: "0 4px", verticalAlign: "1px" } }, "仮") : null) : null,
       // 基準ライン（③底抜けを右に同サイズ 2026-07-24）は確度の左へ 2026-12-10
       React.createElement(_EpnKakudoCard, { lead: React.createElement("span", { style: { display: "inline-flex", alignItems: "baseline", gap: 8, flexWrap: "wrap", lineHeight: 1.25 } },
-        React.createElement("span", { style: { fontSize: 16, fontWeight: 800, color: epColor, fontVariantNumeric: "tabular-nums" } }, "基準ライン " + e.ep + "円"),   // 2026-12-10「EP」→「基準ライン」
+        React.createElement("span", { style: { fontSize: 16, fontWeight: 800, color: isDone ? C.main : "#1C1917", fontVariantNumeric: "tabular-nums" } }, "基準ライン " + e.ep + "円"),   // 2026-12-17 基準ラインの色は黒（済は灰）   // 2026-12-10「EP」→「基準ライン」
         e.b ? React.createElement("span", { style: { fontSize: 16, fontWeight: 700, color: "#475569" } }, e.b) : null), e: e, vap: _vapWorld(date), def: _bRatioDef({ custom: custom }), dRDef: _bRatioDef({ custom: custom }, "D"), fRDef: _bRatioDef({ custom: custom }, "F"), dDef: _dSharesDef({ custom: custom }), done: isDone, onSet: function(patch) { _epnPut(save, date, st, Object.assign({}, e, patch)); } }),   // エントリー確度 2026-11-20
       // VAP日(8/20以降)は「起点＋VAP n（読m・補正）」2026-10-20（α・基本/応用の内訳は無い）
       // RN補正 2026-11-12: EPがちょうどRNで、設定（記録帳 💰損益 → 🔢 RN補正）に補正があれば、補正後のEPを表示（保存EPは変えない）。
