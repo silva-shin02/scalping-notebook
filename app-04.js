@@ -5558,10 +5558,10 @@ function _EpnKakudoCard(p) {
     _legV[key] = (val == null || val === "" || isNaN(Number(val))) ? null : Number(val);
     return React.createElement("div", { key: key, style: { display: "flex", alignItems: "baseline", gap: 6, flexWrap: "wrap", fontWeight: 800, color: col, lineHeight: 1.25 } },
       React.createElement("span", { style: { fontSize: 16, fontVariantNumeric: "tabular-nums" } }, lbl + " " + (ce ? "確定待ち" + (val != null ? "(直上VAP：" + val + "円)" : "") : (val != null ? val + "円" : "確定待ち"))),
-      w10 != null ? React.createElement("span", { style: { fontSize: 11.5, fontWeight: 800, color: "#44403C", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" } }, _shTxt(w10)) : null);
+      (w10 != null && _shTxt(w10)) ? React.createElement("span", { style: { fontSize: 11.5, fontWeight: 800, color: "#44403C", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" } }, _shTxt(w10)) : null);
   };
   var _px = function(v) { return (v == null || v === "" || isNaN(Number(v))) ? null : Number(v); };
-  var _shTxt = function(w10) { var sh = Math.round(w10 * 100); return (_kdSplit(k) || k === "G") ? sh + "株/全体(1000株)" : sh + "株"; };   // 2026-12-10 割は出さず株数だけ（分割は「〇株/全体(1000株)」）
+  var _shTxt = function(w10) { var sh = Math.round(w10 * 100); return (_kdSplit(k) || k === "G") ? "" : sh + "株"; };   // 2026-12-17 分割は株数を出さない（上に割合があるため・ユーザー指示）   // 2026-12-10 割は出さず株数だけ（分割は「〇株/全体(1000株)」）
   var _r10 = function(v) { return Math.round(v * 10) / 10; };
   var rTxt = "";
   if (_kdBLike(k)) {
@@ -5584,7 +5584,7 @@ function _EpnKakudoCard(p) {
     rows.push(tp2 != null ? _leg("2", "EP②", _fin(tp2), (100 - w) / 10, c.fg)
       : React.createElement("div", { key: "2", style: { display: "flex", alignItems: "baseline", gap: 6, flexWrap: "wrap", fontWeight: 800, color: c.fg, lineHeight: 1.25 } },
           React.createElement("span", { style: { fontSize: 16 } }, "EP② ①＋" + (off2 != null ? off2 : "—") + "円"),
-          React.createElement("span", { style: { fontSize: 11.5, color: "#44403C", whiteSpace: "nowrap" } }, _shTxt((100 - w) / 10))));
+          null));
   } else if (k === "E") {
     rTxt = _dSharesOf(e) + "株";
     rows.push(_leg("1", "EP①", e.ep, _dSharesOf(e) / 100, c.fg));
