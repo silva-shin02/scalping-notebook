@@ -5563,12 +5563,14 @@ function _EpnKakudoCard(p) {
   var _px = function(v) { return (v == null || v === "" || isNaN(Number(v))) ? null : Number(v); };
   var _shTxt = function(w10) { var sh = Math.round(w10 * 100); return (_kdSplit(k) || k === "G") ? sh + "株/全体(1000株)" : sh + "株"; };   // 2026-12-10 割は出さず株数だけ（分割は「〇株/全体(1000株)」）
   var _r10 = function(v) { return Math.round(v * 10) / 10; };
+  var _ceSub = function(key) { return React.createElement("div", { key: key, style: { fontSize: 11, fontWeight: 800, color: "#0E7490", paddingLeft: 10 } }, "└ 確定待ち" + (tp != null ? "・直上VAP " + _fin(tp) + "円" : "")); };
   var rTxt = "";
   if (_kdBLike(k)) {
     var _w1 = k === "F" ? _dSharesOf(e) / 100 : w / 10;
     rTxt = k === "F" ? "①" + _dSharesOf(e) + "株" : _r10(_w1) + ":" + _r10(10 - _w1);
     rows.push(_leg("1", "EP①", e.ep, _w1, c.fg));
     rows.push(_leg("2", "EP②", tp != null ? _fin(tp) : null, 10 - _w1, "#0E7490"));
+    if (tp != null) rows.push(_ceSub("2ce"));   // 2026-12-17 ②は確定待ち（直上VAPを入れても分かるように・Cと同じ形）
   } else if (k === "G") {   // 確度C＝3分割 2:3:5（①基準ライン・②直上VAP①・③直上VAP②）
     var g2 = _px(e.g2Px), g3 = _px(e.g3Px);
     rTxt = "2:3:5";
@@ -5582,6 +5584,7 @@ function _EpnKakudoCard(p) {
     var off2 = _ce2OffOf(e), tp2 = _ce2IsTop(e) ? Number(e.ce2TopPx) : null;
     rTxt = _r10(w / 10) + ":" + _r10((100 - w) / 10);
     rows.push(_leg("1", "EP①", tp != null ? _fin(tp) : null, w / 10, "#0E7490"));
+    if (tp != null) rows.push(_ceSub("1ce"));   // 2026-12-17 ①は確定待ち（Cと同じ形）
     rows.push(tp2 != null ? _leg("2", "EP②", _fin(tp2), (100 - w) / 10, c.fg)
       : React.createElement("div", { key: "2", style: { display: "flex", alignItems: "baseline", gap: 6, flexWrap: "wrap", fontWeight: 800, color: c.fg, lineHeight: 1.25 } },
           React.createElement("span", { style: { fontSize: 16 } }, "EP② ①＋" + (off2 != null ? off2 : "—") + "円"),
