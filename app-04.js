@@ -5545,6 +5545,7 @@ function _EpnKakudoBox(p) {
       return legs ? _snStopLineEl(legs, 0, { small: true }) : null;
     })());
 }
+var _EPN_LEG_COL = { "1": "#3B82F6", "2": "#1D4ED8", "3": "#1E3A8A" };
 function _EpnKakudoCard(p) {
   // 2026-12-10 早見カードの並び：シグナル名→基準ライン→確度（選んだものだけ・押すと切替が開く・割合は文字）→EP①→EP②（大きい字・補足は〇割・〇株だけ）
   var _uOp = useState(false), kdOpen = _uOp[0], setKdOpen = _uOp[1];
@@ -5556,6 +5557,7 @@ function _EpnKakudoCard(p) {
   var _legV = {};
   var _leg = function(key, lbl, val, w10, col, ce) {   // ce＝確定待ちの脚（「EP② 確定待ち(直上VAP：〇円)」の1行）2026-12-17
     _legV[key] = (val == null || val === "" || isNaN(Number(val))) ? null : Number(val);
+    col = _EPN_LEG_COL[key] || col;   // 2026-12-17 EP①②③は青の濃さで（①明るい青→②青→③紺に近い青・ユーザー指示）
     return React.createElement("div", { key: key, style: { display: "flex", alignItems: "baseline", gap: 6, flexWrap: "wrap", fontWeight: 800, color: col, lineHeight: 1.25 } },
       React.createElement("span", { style: { fontSize: 16, fontVariantNumeric: "tabular-nums" } }, lbl + " " + (ce ? "確定待ち" + (val != null ? "(直上VAP：" + val + "円)" : "") : (val != null ? val + "円" : "確定待ち"))),
       (w10 != null && _shTxt(w10)) ? React.createElement("span", { style: { fontSize: 11.5, fontWeight: 800, color: "#44403C", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" } }, _shTxt(w10)) : null);
@@ -5582,7 +5584,7 @@ function _EpnKakudoCard(p) {
     rTxt = _r10(w / 10) + ":" + _r10((100 - w) / 10);
     rows.push(_leg("1", "EP①", tp != null ? _fin(tp) : null, w / 10, "#0E7490", true));
     rows.push(tp2 != null ? _leg("2", "EP②", _fin(tp2), (100 - w) / 10, c.fg)
-      : React.createElement("div", { key: "2", style: { display: "flex", alignItems: "baseline", gap: 6, flexWrap: "wrap", fontWeight: 800, color: c.fg, lineHeight: 1.25 } },
+      : React.createElement("div", { key: "2", style: { display: "flex", alignItems: "baseline", gap: 6, flexWrap: "wrap", fontWeight: 800, color: _EPN_LEG_COL["2"], lineHeight: 1.25 } },
           React.createElement("span", { style: { fontSize: 16 } }, "EP② ①＋" + (off2 != null ? off2 : "—") + "円"),
           null));
   } else if (k === "E") {
