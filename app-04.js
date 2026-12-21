@@ -5544,7 +5544,7 @@ function _EpnKakudoBox(p) {
       else if (_kdBLike(k)) legs = [{ a: p.ep, sh: _lsh[0], nm: "①" }, { a: _f1, sh: _lsh[1], nm: "②" }];
       else if (k === "D") { var a1 = _f1 != null ? _f1 : p.ep; legs = [{ a: a1, sh: _lsh[0], nm: "①" }, { a: _d2Mode ? (_off2 != null ? a1 + _off2 : null) : ((_f2 != null && _f2 > a1) ? _f2 : null), sh: _lsh[1], nm: "②" }]; }
       else if (k === "G") { var _gN2 = function(v) { return (v === "" || v == null || isNaN(Number(v))) ? null : Number(v); }; legs = [{ a: p.ep, sh: _lsh[0], nm: "①" }, { a: p.g2Fin != null ? p.g2Fin : _gN2(p.g2Px), sh: _lsh[1], nm: "②" }, { a: p.g3Fin != null ? p.g3Fin : _gN2(p.g3Px), sh: _lsh[2], nm: "③" }]; }
-      return legs ? _snStopLineEl(legs, 0, { small: true }) : null;
+      return legs ? _snStopLineEl(legs, 0, { small: true, allow: _snStopAllow(_tot) }) : null;
     })());
 }
 var _EPN_LEG_COL = { "1": "#3B82F6", "2": "#1D4ED8", "3": "#1E3A8A" };
@@ -5605,7 +5605,7 @@ function _EpnKakudoCard(p) {
     else if (_kdBLike(k)) legs = [{ a: ep, sh: _lsh[0], nm: "①" }, { a: tp != null ? _fin(tp) : null, sh: _lsh[1], nm: "②" }];
     else if (k === "D") { var a1 = tp != null ? _fin(tp) : ep, o2 = _ce2OffOf(e), t2 = _ce2IsTop(e) ? _fin(Number(e.ce2TopPx)) : null; legs = [{ a: a1, sh: _lsh[0], nm: "①" }, { a: t2 != null ? (t2 > a1 ? t2 : null) : (o2 != null ? a1 + o2 : null), sh: _lsh[1], nm: "②" }]; }
     else if (k === "G") legs = [{ a: ep, sh: _lsh[0], nm: "①" }, { a: _px(e.g2Px) != null ? _fin(_px(e.g2Px)) : null, sh: _lsh[1], nm: "②" }, { a: _px(e.g3Px) != null ? _fin(_px(e.g3Px)) : null, sh: _lsh[2], nm: "③" }];
-    var el = legs ? _snStopLineEl(legs, 0, { small: true }) : null;
+    var el = legs ? _snStopLineEl(legs, 0, { small: true, allow: _snStopAllow(_tot) }) : null;
     if (el) rows.push(React.createElement("div", { key: "stop" }, el));
   })();
   var _open = kdOpen || !k;
