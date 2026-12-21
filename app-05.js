@@ -4852,7 +4852,7 @@ function _bRatioDef(data, kd) { var v = data && data.custom ? data.custom[kd ===
 //   custom.epnTotalSh＝{ "YYYY-MM-DD": 株数 }（100株単位）。入れていない日は直前に入れた日の値・無ければ1000株。
 //   効く場所＝EPナビの早見カードの株数・推奨損切りライン・計算フォームの株数（記録の損益計算は1000株換算のまま・変えない）。
 //   配分：A+＝総株数・A−＝総株数×(A−の株数÷1000)（初期400株＝4割・100株未満は切り捨て・最低100株）・B+/B−/旧F＝割合・C＝2:3:5。
-//   100株で割り切れないときの端数は _SN_ALLOC_MODE（仮＝端数の大きい脚へ・分析 🧮 で決める）。
+//   100株で割り切れないときの端数は _SN_ALLOC_MODE＝①へ寄せる（①②③を割合どおり100株単位に切り捨て、残りは全部①へ）。
 var _SN_TOT_DEF = 1000;
 function _snTotalShOf(data, date) {
   var m = data && data.custom ? data.custom.epnTotalSh : null;
@@ -4866,7 +4866,7 @@ function _snTotalShSet(save, date, v) {
   save(function(prev) { var c = prev.custom || {}, m = Object.assign({}, c.epnTotalSh || {}); m[date] = v; return Object.assign({}, prev, { custom: Object.assign({}, c, { epnTotalSh: m }) }); });
 }
 var _SN_ALLOC_MODES = [["lr", "端数の大きい脚へ"], ["last", "いちばん後ろの脚へ"], ["first", "①へ寄せる"]];
-var _SN_ALLOC_MODE = "lr";
+var _SN_ALLOC_MODE = "first";   // 2026-12-21 分析を見て「①へ寄せる」に決定（ユーザー指示）
 // 総株数 total を割合 ws（合計1）で100株単位に配分。mode＝lr（100株単位に切り捨て→残りを切り捨てた端数の大きい脚から・同じなら後ろの脚）/last/first
 function _snAlloc(total, ws, mode) {
   var U = Math.max(1, Math.round((Number(total) || _SN_TOT_DEF) / 100));

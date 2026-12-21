@@ -2529,7 +2529,7 @@ function _ElAllocSection(props) {
     React.createElement("div", { style: { fontSize: 11, color: "#57534E", lineHeight: 1.6 } },
       "分割の確度（B+・B−・旧F・C）の過去の記録で、総株数を100株単位に配分したときの想定損益の合計を、端数の回し方ごとに比べます。",
       React.createElement("br"), "脚ごとの額＝その脚だけで入っていたらの想定損益（1000株換算）×配分した株数÷1000。届かなかった脚は0円。いちばん右は端数なしで割合ぴったりに入れた場合（参考）。",
-      React.createElement("br"), "今のEPナビの配分：", React.createElement("b", null, mName(_SN_ALLOC_MODE) + "（仮）"), "　A−は総株数の4割（100株未満は切り捨て）"),
+      React.createElement("br"), "今のEPナビの配分：", React.createElement("b", null, mName(_SN_ALLOC_MODE)), "　A−は総株数の4割（100株未満は切り捨て）"),
     React.createElement("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" } },
       chip("all", "全部（" + base.length + "件）"),
       kds.map(function(k) { return chip(k, (k === "G" ? "C" : _kdLbl(k)) + "（" + base.filter(function(b) { return b.kd === k; }).length + "件）"); })),
