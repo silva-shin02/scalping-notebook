@@ -3488,3 +3488,4 @@ HomeEventFormModal, App
 - 2026-12-21 v840：EPナビの早見カードの「基準ライン 〇円」を e.ep（最終EP①）→ e.level（基準ライン）に修正（level の無い古いカードは「EP 〇円」）。
 - 2026-12-21 v841：EPナビの早見カードのシグナル名を「【名前】」に・字を14→16px（app-04 `_EpnKakudoCard` の e.tag の div）。
 - 2026-12-21 v842：今日の総株数。EPナビ見出しの右に入力（app-04・`_DSharesCtl` に col を追加）＋「🧮 配分の分析」（app-05 `_SnAllocAnaBtn` の重ね窓→app-06 `_ElAllocSection`）。保存 custom.epnTotalSh{日付:株数}・読み app-05 `_snTotalShOf`（無い日は直前の日・初期1000）・書き `_snTotalShSet`。配分 `_snAlloc(total, 割合, mode)`（lr＝端数の大きい脚へ・同点は後ろの脚／last／first）・確度ごと `_snKdLegSh`（A−＝総株数×A−の株数/1000・100株未満切り捨て）。早見カード（各EPの右に〇株・F/A−の株数・推奨損切りライン）と計算フォーム（各確度の株数の文言・B+/B−に「①〇株：②〇株（合計〇株）」・推奨損切りライン）が `_lsh` を使う。分析：分割の記録（`_snAllAmtRecs`）の脚ごとの1000株換算の額（app-05 `_elLegFullVals`）×配分株数÷1000 を総株数1000〜2000で方法ごとに合計・★・行を押すと割合ごとの配分の例。
+- 2026-12-21 v843：総株数の端数は「①へ寄せる」に決定（ユーザーが 🧮 配分の分析を見て選んだ）＝app-05 `_SN_ALLOC_MODE` を "lr"→"first"・分析の「（仮）」を外した。
