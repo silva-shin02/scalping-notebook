@@ -5874,7 +5874,7 @@ function EpNaviPanel(_refEPN) {
           React.createElement("button", { type: "button", onClick: function(ev) { ev.stopPropagation(); onDel(st, e.id); }, title: armed ? "もう一度タップで削除" : "この保存EPを削除（2タップ確認）",
             style: { padding: "2px 8px", fontSize: armed ? 11.5 : 13.5, fontWeight: 800, lineHeight: 1.5, border: armed ? "1.5px solid #DC2626" : "1px solid " + C.bd, background: armed ? "#DC2626" : "#fff", color: armed ? "#fff" : "#94A3B8", borderRadius: 4, cursor: "pointer", minHeight: IS_TOUCH ? 30 : 23 } }, armed ? "削除?" : "×"))),
       // シグナル名は分足バッジと同じ行から独立させて全文表示（2026-08-07）: ボタンと同居していると狭い列で「指標…」と省略されて何のシグナルか分からなかった。長い名前は折り返す。
-      e.tag ? React.createElement("div", { style: { fontSize: 14, fontWeight: 700, color: isDone ? "#94A3B8" : "#334155", lineHeight: 1.3, marginTop: 1, wordBreak: "break-all" } }, e.tag,
+      e.tag ? React.createElement("div", { style: { fontSize: 16, fontWeight: 700, color: isDone ? "#94A3B8" : "#334155", lineHeight: 1.3, marginTop: 1, wordBreak: "break-all" } }, "【" + e.tag + "】",
         ((custom.provSignalTags || []).indexOf(e.tag) >= 0) ? React.createElement("span", { title: "仮シグナル", style: { marginLeft: 4, fontSize: 9.5, fontWeight: 800, color: "#15803D", background: "#DCFCE7", border: "1px solid #86EFAC", borderRadius: 4, padding: "0 4px", verticalAlign: "1px" } }, "仮") : null) : null,
       // 基準ライン（③底抜けを右に同サイズ 2026-07-24）は確度の左へ 2026-12-10
       React.createElement(_EpnKakudoCard, { lead: React.createElement("span", { style: { display: "inline-flex", alignItems: "baseline", gap: 8, flexWrap: "wrap", lineHeight: 1.25 } },
