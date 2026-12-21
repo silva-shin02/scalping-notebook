@@ -4833,7 +4833,7 @@ function _dSharesDef(data) { var v = data && data.custom ? data.custom.dSharesDe
 function _dSharesOf(s) { return (s && s.dShares != null && s.dShares !== "") ? _dSharesClamp(s.dShares) : 200; }
 // Dの株数（100株ずつ）。props: value, onChange(v), def(設定の初期値), onSetDef(v)（この株数を初期値にする）, small
 function _DSharesCtl(p) {
-  var v = _dSharesClamp(p.value), sm = !!p.small, c = _KAKUDO_COL.E;
+  var v = _dSharesClamp(p.value), sm = !!p.small, c = p.col || _KAKUDO_COL.E;
   var btn = function(lbl, d, k) { return React.createElement("button", { key: k, type: "button", disabled: (d < 0 && v <= 100) || (d > 0 && p.max != null && v >= p.max), onClick: function(ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); var nv = _dSharesClamp(v + d); if (p.max != null) nv = Math.min(p.max, nv); p.onChange(nv); },
     style: { padding: "0 6px", fontSize: sm ? 10 : 11, fontWeight: 800, lineHeight: 1.5, border: "1px solid " + c.bd, background: "#fff", color: c.fg, borderRadius: 4, cursor: "pointer" } }, lbl); };
   var sub = { padding: "0 6px", fontSize: 9.5, fontWeight: 700, lineHeight: 1.5, border: "1px solid #D6D3D1", background: "#fff", color: "#78716C", borderRadius: 4, cursor: "pointer", whiteSpace: "nowrap" };
@@ -4848,6 +4848,48 @@ function _fShSetDefFn(save) { return save ? function(v) { var r = _fRatioOfSh(Ma
 function _dSharesSetDefFn(save) { return save ? function(v) { v = _dSharesClamp(v); save(function(prev) { return Object.assign({}, prev, { custom: Object.assign({}, prev.custom || {}, { dSharesDef: v }) }); }); } : null; }
 function _bRatioClamp(v) { v = Number(v); if (isNaN(v)) return 50; return Math.max(0, Math.min(100, Math.round(v / 10) * 10)); }
 function _bRatioDef(data, kd) { var v = data && data.custom ? data.custom[kd === "D" ? "dRatioDef" : kd === "F" ? "fRatioDef" : "bRatioDef"] : null; return (v == null || v === "") ? 50 : _bRatioClamp(v); }   // kd＝"D" なら Dの割合の初期値（custom.dRatioDef）2026-11-22
+// ===== 今日の総株数（EPナビ）2026-12-21（ユーザー指示）=====
+//   custom.epnTotalSh＝{ "YYYY-MM-DD": 株数 }（100株単位）。入れていない日は直前に入れた日の値・無ければ1000株。
+//   効く場所＝EPナビの早見カードの株数・推奨損切りライン・計算フォームの株数（記録の損益計算は1000株換算のまま・変えない）。
+//   配分：A+＝総株数・A−＝総株数×(A−の株数÷1000)（初期400株＝4割・100株未満は切り捨て・最低100株）・B+/B−/旧F＝割合・C＝2:3:5。
+//   100株で割り切れないときの端数は _SN_ALLOC_MODE（仮＝端数の大きい脚へ・分析 🧮 で決める）。
+var _SN_TOT_DEF = 1000;
+function _snTotalShOf(data, date) {
+  var m = data && data.custom ? data.custom.epnTotalSh : null;
+  if (!m || typeof m !== "object") return _SN_TOT_DEF;
+  if (m[date] != null && m[date] !== "") return _dSharesClamp(m[date]);
+  var best = null; Object.keys(m).forEach(function(d) { if (d < date && m[d] != null && m[d] !== "" && (best == null || d > best)) best = d; });
+  return best ? _dSharesClamp(m[best]) : _SN_TOT_DEF;
+}
+function _snTotalShSet(save, date, v) {
+  v = _dSharesClamp(v);
+  save(function(prev) { var c = prev.custom || {}, m = Object.assign({}, c.epnTotalSh || {}); m[date] = v; return Object.assign({}, prev, { custom: Object.assign({}, c, { epnTotalSh: m }) }); });
+}
+var _SN_ALLOC_MODES = [["lr", "端数の大きい脚へ"], ["last", "いちばん後ろの脚へ"], ["first", "①へ寄せる"]];
+var _SN_ALLOC_MODE = "lr";
+// 総株数 total を割合 ws（合計1）で100株単位に配分。mode＝lr（100株単位に切り捨て→残りを切り捨てた端数の大きい脚から・同じなら後ろの脚）/last/first
+function _snAlloc(total, ws, mode) {
+  var U = Math.max(1, Math.round((Number(total) || _SN_TOT_DEF) / 100));
+  var fl = ws.map(function(w) { return Math.floor(w * U + 1e-9); });
+  var rest = U - fl.reduce(function(a, b) { return a + b; }, 0);
+  if (rest > 0) {
+    if (mode === "last") fl[fl.length - 1] += rest;
+    else if (mode === "first") fl[0] += rest;
+    else {
+      var ord = ws.map(function(w, i) { return i; }).filter(function(i) { return ws[i] > 0; }).sort(function(a, b) { var fa = ws[a] * U - fl[a], fb = ws[b] * U - fl[b]; return Math.abs(fb - fa) > 1e-9 ? fb - fa : b - a; });
+      for (var k = 0; k < rest && ord.length; k++) fl[ord[k % ord.length]]++;
+    }
+  }
+  return fl.map(function(x) { return x * 100; });
+}
+// 確度 k の脚ごとの株数（s＝記録かEPナビの保存EP：割合・株数を読む）
+function _snKdLegSh(k, total, s, mode) {
+  total = _dSharesClamp(total || _SN_TOT_DEF); mode = mode || _SN_ALLOC_MODE;
+  if (k === "E") return [Math.max(100, Math.floor(total * _dSharesOf(s) / 1000 / 100 + 1e-9) * 100)];
+  if (k === "G") return _snAlloc(total, _G_W, mode);
+  if (_kdSplit(k)) { var w = _bRatioOf(s) / 100; return _snAlloc(total, [w, 1 - w], mode); }
+  return [total];
+}
 function _bRatioOf(s) { if (s && s.kakudo === "F") return _fRatioOfSh(_dSharesOf(s)); return (s && s.bRatio != null && s.bRatio !== "") ? _bRatioClamp(s.bRatio) : 50; }   // 2026-12-07 F＝株数欄がEP①の株数・合計はAと同じ1000株（①の割合＝株数÷1000）
 function _fRatioOfSh(sh) { sh = Number(sh); if (isNaN(sh)) return 20; return Math.max(0, Math.min(100, Math.round(sh / 10))); }
 function _fShDef(data) { return Math.max(100, Math.min(1000, _bRatioDef(data, "F") * 10)); }   // Fの①の株数の初期値＝Fの割合の初期値（custom.fRatioDef）×10
@@ -7713,6 +7755,44 @@ function _elBSplit(fn, s, alpha) {
     var t = Math.round(w * b + (1 - w) * (c == null ? 0 : c)), a = Math.round(w * b);
     return { a: a, b: t - a, t: t, w: w, kd: D.kd };
   } finally { _EL_BMIX_IN--; }
+}
+// 🧮 総株数の配分の分析用 2026-12-21：分割の確度（B+/B−/旧F/C）の記録で、脚ごとに「その脚だけを1000株で入った」想定損益（1000株換算）と割合。→ { kd, w:[..], v:[..] } ／ 対象外 null
+function _elLegFullVals(s, alpha, cutLine) {
+  s = _elBReal(s);
+  var mv = function(v) { return (v && typeof v === "object") ? v.main : v; };
+  var T = _elTriDef(s, alpha);
+  if (T) {
+    var vs; _EL_BMIX_IN++;
+    try { vs = T.legs.map(function(L) { return L.s ? mv(_elHoldFinalParts0(L.s, L.a, cutLine)) : null; }); } finally { _EL_BMIX_IN--; }
+    if (vs[0] == null) return null;
+    return { kd: "G", w: _G_W.slice(), v: vs.map(function(x) { return x == null ? 0 : x; }) };
+  }
+  var D = _elSplitDef(s, alpha); if (!D) return null;
+  _EL_BMIX_IN++;
+  try {
+    var rA = _epResolve(D.sA, D.aA); if (!rA || rA.judge !== "ok") return null;
+    var b = mv(_elHoldFinalParts0(D.sA, D.aA, cutLine)), c = mv(_elHoldFinalParts0(D.sC, D.aC, cutLine));
+    if (b == null) return null;
+    return { kd: D.kd, w: [D.w, 1 - D.w], v: [b, c == null ? 0 : c] };
+  } finally { _EL_BMIX_IN--; }
+}
+// 🧮 配分の分析の重ね窓（EPナビの「今日の総株数」の右）。中身は app-06 _ElAllocSection。
+function _SnAllocAnaBtn(p) {
+  var _uo = useState(false), open = _uo[0], setOpen = _uo[1];
+  var data = p.data;
+  var btn = React.createElement("button", { type: "button", title: "100株で割り切れない総株数のとき、端数をどの脚に回すと過去の記録で想定損益が良かったかを比べます（この画面の上に開きます）",
+    onClick: function(ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); setOpen(true); },
+    style: { padding: "1px 8px", fontSize: 10, fontWeight: 800, lineHeight: 1.6, border: "1px solid #BFDBFE", background: "#fff", color: "#1D4ED8", borderRadius: 5, cursor: "pointer", whiteSpace: "nowrap", minHeight: IS_TOUCH ? 30 : 22 } }, "🧮 配分の分析");
+  if (!open || !data) return btn;
+  var close = function(ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); setOpen(false); };
+  return React.createElement(React.Fragment, null, btn,
+    ReactDOM.createPortal(React.createElement("div", { onClick: close, style: { position: "fixed", inset: 0, zIndex: 120000, background: "rgba(15,23,42,0.45)", display: "flex", alignItems: "flex-start", justifyContent: "center", padding: "24px 12px", overflowY: "auto", boxSizing: "border-box" } },
+      React.createElement("div", { onClick: function(ev) { ev.stopPropagation(); }, style: { background: "#fff", borderRadius: 12, padding: "14px 16px", width: "100%", maxWidth: 980, boxShadow: "0 10px 30px rgba(0,0,0,0.3)", boxSizing: "border-box", position: "relative" } },
+        React.createElement("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 } },
+          React.createElement("div", { style: { fontSize: 15, fontWeight: 800, color: "#1D4ED8" } }, "🧮 総株数の配分（端数をどの脚に回すか）"),
+          React.createElement("button", { type: "button", onClick: close, title: "閉じる", style: { fontSize: 18, lineHeight: 1, padding: "4px 10px", border: "1px solid #ddd", background: "#fff", borderRadius: 8, cursor: "pointer", color: "#555" } }, "×")),
+        (typeof _ElAllocSection === "function") ? React.createElement(_ElAllocSection, { data: data, total: p.total }) : null)),
+      document.body));
 }
 // 内訳の表示。vertical＝表（〇円／＋／〇円／＝〇円）・横＝フォーム（〇円 ＋ 〇円 ＝ 〇円）。合計は太く大きく。
 function _elBSumNode(sp, vertical, big, badge, fs) {

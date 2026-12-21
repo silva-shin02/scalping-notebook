@@ -2472,6 +2472,106 @@ function _ElGSplitSection(props) {
 // ===== 🎚 確度採点 2026-12-10（ユーザー指示「そもそもその確度で正解だったのか」）=====
 //   同じ記録を A+・A−・B+・B−・C で入っていたらの想定損益を並べ、いちばん良い確度＝正解。計算は app-05 _elKdScoreVals（各確度の株数のまま・A−は株数の初期値）。
 //   母数＝合計損益と同じ線引き（スルー・仮シグナル・被り選外などは除く）・旧C/旧F・確度未設定は除く。
+// ===== 🧮 総株数の配分 2026-12-21（ユーザー指示「100株で割り切れないときの端数をどうするか、まず分析を作りたい」）=====
+//   対象＝分割の確度（B+/B−/旧F/C）の記録（全記録と同じ母数）。脚ごとの「その脚だけ1000株で入った」想定損益（_elLegFullVals）に、
+//   総株数を各方法で配分した株数を掛けて合計（＝脚の額×株数÷1000）。参考＝割合ぴったり（端数なし）の額。EPナビの「🧮 配分の分析」から重ね窓で開く。
+var _EL_ALLOC_TOTS = [1000, 1100, 1200, 1300, 1400, 1500, 1600, 1700, 1800, 1900, 2000];
+function _ElAllocSection(props) {
+  var data = props.data;
+  var _uf = useState("all"), flt = _uf[0], setFlt = _uf[1];
+  var t0 = Number(props.total) || 1100;
+  var _ut = useState(t0 % 1000 ? t0 : 1100), selT = _ut[0], setSelT = _ut[1];
+  var base = useMemo(function() {
+    var out = [];
+    _snAllAmtRecs(data).forEach(function(r) {
+      var sg = r.signal, k = _kakudoOf(sg);
+      if (!(k === "G" || _kdSplit(k)) || sg.passThrough === true) return;
+      var a = _elAlphaInfo(r, data) || {};
+      if (a.alpha == null) return;
+      try { if (_epIsXSkip(sg, a.alpha)) return; } catch (e0) {}
+      var x = null; try { x = _elLegFullVals(sg, a.alpha, a.cutLine); } catch (e1) { x = null; }
+      if (!x) return;
+      out.push({ r: r, kd: k, w: x.w, v: x.v });
+    });
+    return out;
+  }, [data]);
+  var kds = ["B", "D", "F", "G"].filter(function(k) { return base.some(function(b) { return b.kd === k; }); });
+  var recs = flt === "all" ? base : base.filter(function(b) { return b.kd === flt; });
+  var modes = _SN_ALLOC_MODES.map(function(m) { return m[0]; });
+  var _pnl = function(b, T, mode) { var sh = _snAlloc(T, b.w, mode); var t = 0; for (var i = 0; i < b.v.length; i++) t += b.v[i] * sh[i] / 1000; return t; };
+  var _exact = function(b, T) { var t = 0; for (var i = 0; i < b.v.length; i++) t += b.v[i] * b.w[i] * T / 1000; return t; };
+  var rows = _EL_ALLOC_TOTS.map(function(T) {
+    var sums = {}; modes.forEach(function(m) { sums[m] = 0; });
+    var ex = 0;
+    recs.forEach(function(b) { modes.forEach(function(m) { sums[m] += _pnl(b, T, m); }); ex += _exact(b, T); });
+    var mx = null; modes.forEach(function(m) { if (mx == null || sums[m] > mx) mx = sums[m]; });
+    var best = modes.filter(function(m) { return sums[m] >= mx - 0.5; });
+    return { T: T, sums: sums, ex: ex, best: best.length === modes.length ? [] : best };
+  });
+  var wins = {}; modes.forEach(function(m) { wins[m] = 0; });
+  var grand = {}; modes.forEach(function(m) { grand[m] = 0; });
+  rows.forEach(function(rw) { rw.best.forEach(function(m) { wins[m]++; }); modes.forEach(function(m) { grand[m] += rw.sums[m]; }); });
+  var _amt = function(v, bold) { v = Math.round(v); return React.createElement("span", { style: { color: _elPnlColor(v), fontWeight: bold ? 900 : 700, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" } }, _elPnlFmt(v)); };
+  var th = { padding: "4px 6px", fontSize: 11, fontWeight: 800, color: "#44403C", background: "#F5F5F4", borderBottom: "1px solid #D6D3D1", textAlign: "center", whiteSpace: "nowrap" };
+  var td = { padding: "3px 6px", fontSize: 11.5, borderBottom: "1px solid #F0EFEE", textAlign: "right" };
+  var mName = function(m) { var o = _SN_ALLOC_MODES.filter(function(x) { return x[0] === m; })[0]; return o ? o[1] : m; };
+  var chip = function(key, lbl) { var on = flt === key; return React.createElement("button", { key: key, type: "button", onClick: function() { setFlt(key); }, style: { padding: "1px 9px", fontSize: 11, fontWeight: 800, border: "1px solid " + (on ? "#1D4ED8" : "#D6D3D1"), background: on ? "#1D4ED8" : "#fff", color: on ? "#fff" : "#57534E", borderRadius: 10, cursor: "pointer" } }, lbl); };
+  // 選んだ総株数での配分の例（割合ごと）
+  var groups = {}, gOrd = [];
+  recs.forEach(function(b) {
+    var key = b.kd === "G" ? "G" : b.kd + ":" + Math.round(b.w[0] * 100);
+    if (!groups[key]) { groups[key] = { key: key, kd: b.kd, w: b.w, list: [] }; gOrd.push(key); }
+    groups[key].list.push(b);
+  });
+  gOrd.sort(function(a, b) { return a < b ? -1 : a > b ? 1 : 0; });
+  var gLbl = function(g) { return g.kd === "G" ? "C　2:3:5" : _kdLbl(g.kd) + "　" + g.w.map(function(x) { return Math.round(x * 10 * 10) / 10; }).join(":"); };
+  return React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 10 } },
+    React.createElement("div", { style: { fontSize: 11, color: "#57534E", lineHeight: 1.6 } },
+      "分割の確度（B+・B−・旧F・C）の過去の記録で、総株数を100株単位に配分したときの想定損益の合計を、端数の回し方ごとに比べます。",
+      React.createElement("br"), "脚ごとの額＝その脚だけで入っていたらの想定損益（1000株換算）×配分した株数÷1000。届かなかった脚は0円。いちばん右は端数なしで割合ぴったりに入れた場合（参考）。",
+      React.createElement("br"), "今のEPナビの配分：", React.createElement("b", null, mName(_SN_ALLOC_MODE) + "（仮）"), "　A−は総株数の4割（100株未満は切り捨て）"),
+    React.createElement("div", { style: { display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" } },
+      chip("all", "全部（" + base.length + "件）"),
+      kds.map(function(k) { return chip(k, (k === "G" ? "C" : _kdLbl(k)) + "（" + base.filter(function(b) { return b.kd === k; }).length + "件）"); })),
+    !recs.length ? React.createElement("div", { style: { fontSize: 12, color: "#A8A29E" } }, "対象の記録がありません") :
+    React.createElement("div", { style: { overflowX: "auto" } },
+      React.createElement("table", { style: { borderCollapse: "collapse", minWidth: 560, width: "100%" } },
+        React.createElement("thead", null, React.createElement("tr", null,
+          React.createElement("th", { style: th }, "総株数"),
+          modes.map(function(m) { return React.createElement("th", { key: m, style: th }, mName(m)); }),
+          React.createElement("th", { style: Object.assign({}, th, { color: "#A8A29E" }) }, "参考：割合ぴったり"))),
+        React.createElement("tbody", null,
+          rows.map(function(rw) {
+            var sel = rw.T === selT;
+            return React.createElement("tr", { key: rw.T, onClick: function() { setSelT(rw.T); }, style: { cursor: "pointer", background: sel ? "#EFF6FF" : undefined } },
+              React.createElement("td", { style: Object.assign({}, td, { textAlign: "center", fontWeight: 800, color: "#1D4ED8" }) }, rw.T.toLocaleString() + "株"),
+              modes.map(function(m) { var b = rw.best.indexOf(m) >= 0; return React.createElement("td", { key: m, style: Object.assign({}, td, b ? { background: "#FEF9C3" } : {}) }, b ? React.createElement("span", { style: { color: "#CA8A04", fontWeight: 900, marginRight: 3 } }, "★") : null, _amt(rw.sums[m], b)); }),
+              React.createElement("td", { style: Object.assign({}, td, { opacity: 0.6 }) }, _amt(rw.ex)));
+          }),
+          React.createElement("tr", { key: "tot", style: { borderTop: "2px solid #57534E" } },
+            React.createElement("td", { style: Object.assign({}, td, { textAlign: "center", fontWeight: 800 }) }, "合計"),
+            modes.map(function(m) { return React.createElement("td", { key: m, style: td }, _amt(grand[m], true), React.createElement("div", { style: { fontSize: 10, color: "#78716C" } }, "★" + wins[m] + "回")); }),
+            React.createElement("td", { style: td }, "")))),
+      React.createElement("div", { style: { fontSize: 10, color: "#A8A29E", marginTop: 3 } }, "★＝その総株数でいちばん良い方法（3つとも同じ額なら★なし＝割り切れる）。行を押すと下に配分の例が出ます。")),
+    recs.length ? React.createElement("div", null,
+      React.createElement("div", { style: { fontSize: 12.5, fontWeight: 800, color: "#1D4ED8", margin: "4px 0" } }, "📋 " + selT.toLocaleString() + "株のときの配分（割合ごと）"),
+      React.createElement("div", { style: { overflowX: "auto" } },
+        React.createElement("table", { style: { borderCollapse: "collapse", minWidth: 560, width: "100%" } },
+          React.createElement("thead", null, React.createElement("tr", null,
+            React.createElement("th", { style: th }, "確度・割合"), React.createElement("th", { style: th }, "件数"),
+            modes.map(function(m) { return React.createElement("th", { key: m, style: th }, mName(m)); }))),
+          React.createElement("tbody", null, gOrd.map(function(key) {
+            var g = groups[key], sums = {}, mx = null;
+            modes.forEach(function(m) { sums[m] = 0; g.list.forEach(function(b) { sums[m] += _pnl(b, selT, m); }); if (mx == null || sums[m] > mx) mx = sums[m]; });
+            var best = modes.filter(function(m) { return sums[m] >= mx - 0.5; }); if (best.length === modes.length) best = [];
+            return React.createElement("tr", { key: key },
+              React.createElement("td", { style: Object.assign({}, td, { textAlign: "left", fontWeight: 800 }) }, gLbl(g)),
+              React.createElement("td", { style: Object.assign({}, td, { textAlign: "center" }) }, g.list.length + "件"),
+              modes.map(function(m) { var b = best.indexOf(m) >= 0; return React.createElement("td", { key: m, style: Object.assign({}, td, b ? { background: "#FEF9C3" } : {}) },
+                React.createElement("div", { style: { fontSize: 10.5, color: "#44403C", fontWeight: 700 } }, _snAlloc(selT, g.w, m).map(function(x, i) { return "①②③".charAt(i) + x; }).join("・")),
+                b ? React.createElement("span", { style: { color: "#CA8A04", fontWeight: 900, marginRight: 3 } }, "★") : null, _amt(sums[m], b)); }));
+          }))))) : null);
+}
 function _ElKdScoreSection(props) {
   var recs = props.recs || [], data = props.data;
   var _uF = useState("all"), fil = _uF[0], setFil = _uF[1];
