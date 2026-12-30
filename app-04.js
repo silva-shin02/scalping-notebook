@@ -5008,6 +5008,7 @@ function _EpnCalcForm(_p) {
   var _useStateEPNg3 = useState(null), nG3Raw = _useStateEPNg3[0], setNG3Px = _useStateEPNg3[1];
   // 2026-11-25 確度Dの直上VAP①オン/オフ（記録フォームと同じ）。オフ＝EP①は確定待ちだけ・②＝EP①の約定値＋〇円（ce2Off・null＝設定の初期値）
   var _useStateEPNct = useState(true), nCeTopOn = _useStateEPNct[0], setNCeTopOn = _useStateEPNct[1];
+  var _useStateEPNb2 = useState(false), nB2Top = _useStateEPNb2[0], setNB2Top = _useStateEPNb2[1];   // 2026-12-30 B+ の②＝直上VAPの指値だけ（記録フォームと同じ）
   var _useStateEPNgc = useState(false), nGCeOn = _useStateEPNgc[0], setNGCeOn = _useStateEPNgc[1];   // 2026-12-16 確度Cの①確定待ち（オンオフ・記録フォームと同じ）
   var _useStateEPNcu = useState(false), nCe2UseOff = _useStateEPNcu[0], setNCe2UseOff = _useStateEPNcu[1];   // 2026-11-25b 確度Dの②＝EP①の約定値＋〇円（true・初期）／直上VAP②（false）。直上VAP①オンのときだけ選べる
   var _useStateEPNco = useState(null), nCe2OffRaw = _useStateEPNco[0], setNCe2Off = _useStateEPNco[1];   // 確度Dの②＝直上VAP②（株価）2026-11-24（旧＝EP①より〇円上）。null＝未編集＝初期値（直上VAP①＋10円・無ければEP＋20円）に追従
@@ -5149,7 +5150,7 @@ function _EpnCalcForm(_p) {
   var _resetForm = function() {
     setEditId(null); setEditAt(null); setEditDone(false); setNMinBars(["1"]); setNTag(""); setNSelB(null); setNSelK(null); setNSelF([]);
     setNBase(_vapWorld(date) ? "0" : ""); setNVapAdj(_vapAdjSetting(data)); setNSpecialUsed("×"); setNSpecialAlpha(""); setNSpecialReasons([]); setNUkiUsed("×"); setNUkiVal(""); setNUkiPrev(""); setNUkiPct(""); setNUkiSpecial(false); setNRnUsed("×"); setNRnVal(""); setNRnAuto(true); setNLevel(""); setNLineCoexist(false); setDetOpen(false);
-    setNKakudo(null); setNBRatio(_bRatioDef(data)); setNDShares(_dSharesDef(data)); setNCeTopPx(null); setNCe2Top(null); setNCeTopOn(true); setNCe2Off(null); setNCe2UseOff(false); setNG2Px(null); setNG3Px(null); setNGCeOn(false);
+    setNKakudo(null); setNBRatio(_bRatioDef(data)); setNDShares(_dSharesDef(data)); setNCeTopPx(null); setNCe2Top(null); setNCeTopOn(true); setNCe2Off(null); setNCe2UseOff(false); setNG2Px(null); setNG3Px(null); setNGCeOn(false); setNB2Top(false);
     _kyozPrevRef.current = false;
   };
   var doSave = function() {
@@ -5167,6 +5168,7 @@ function _EpnCalcForm(_p) {
       ceTopPx: (_kdBLike(nKakudo) || nKakudo === "C" || (nKakudo === "D" && nCeTopOn) || (nKakudo === "G" && nGCeOn && nCeTopOn)) && nCeTopPx !== "" && !isNaN(Number(nCeTopPx)) ? Number(nCeTopPx) : null,   // 直上VAP（株価）
       ce2Off: _nD2Off && !isNaN(Number(nCe2Off)) && Number(nCe2Off) > 0 ? _ce2OffClamp(nCe2Off) : null,   // 2026-11-25 直上VAP①オフ＝EP①の約定値＋〇円
       ce2TopPx: nKakudo === "D" && !_nD2Off && nCe2Top !== "" && !isNaN(Number(nCe2Top)) && Number(nCe2Top) > 0 ? Number(nCe2Top) : null,   // 確度Dの②＝直上VAP②（株価）2026-11-24
+      b2TopOnly: (nKakudo === "B" && nB2Top && nCeTopPx !== "" && !isNaN(Number(nCeTopPx))) ? true : null,   // 2026-12-30 B+ の②＝直上VAPだけ
       gCe: (nKakudo === "G" && nGCeOn) ? true : null,   // 2026-12-16 確度Cの①確定待ち
       g2Px: nKakudo === "G" && nG2Px !== "" && !isNaN(Number(nG2Px)) && Number(nG2Px) > 0 ? Number(nG2Px) : null,   // 確度C（3分割）2026-12-09
       g3Px: nKakudo === "G" && nG3Px !== "" && !isNaN(Number(nG3Px)) && Number(nG3Px) > 0 ? Number(nG3Px) : null
@@ -5191,7 +5193,7 @@ function _EpnCalcForm(_p) {
     setNRnUsed(hasRn ? "○" : "×"); setNRnVal(hasRn ? String(Number(e.rn) || 0) : ""); setNRnAuto(e.rnAuto !== false);   // 2026-07-30 未設定＝自動（早見カードの_epnApplyRnAutoと同じ扱い）。明示的なfalse＝カード/フォームで手動に倒した分だけ手動を維持（旧: ===true＝保存済みカードは既定手動 2026-07-20b）
     setNLevel(e.level != null ? String(e.level) : "");
     setNLineCoexist(e.lineCoexist === true);
-    setNKakudo(_kakudoOf(e)); setNBRatio(e.bRatio != null ? _bRatioOf(e) : _bRatioDef(data)); setNDShares(e.dShares != null ? _dSharesOf(e) : _dSharesDef(data)); setNCeTopPx(e.ceTopPx != null ? String(e.ceTopPx) : null); setNCe2Top(_ce2IsTop(e) ? String(e.ce2TopPx) : null); setNCeTopOn(!(_kakudoOf(e) === "D" && e.ceTopPx == null && !_ce2IsTop(e))); setNCe2Off(_ce2OffOf(e) != null ? String(_ce2OffOf(e)) : null); setNCe2UseOff(!_ce2IsTop(e) && _ce2OffOf(e) != null); setNG2Px(e.g2Px != null ? String(e.g2Px) : null); setNG3Px(e.g3Px != null ? String(e.g3Px) : null); setNGCeOn(e.gCe === true); if (e.kakudo === "G" && e.gCe === true) setNCeTopOn(e.ceTopPx != null);   // エントリー確度 2026-11-20
+    setNKakudo(_kakudoOf(e)); setNBRatio(e.bRatio != null ? _bRatioOf(e) : _bRatioDef(data)); setNDShares(e.dShares != null ? _dSharesOf(e) : _dSharesDef(data)); setNCeTopPx(e.ceTopPx != null ? String(e.ceTopPx) : null); setNCe2Top(_ce2IsTop(e) ? String(e.ce2TopPx) : null); setNCeTopOn(!(_kakudoOf(e) === "D" && e.ceTopPx == null && !_ce2IsTop(e))); setNCe2Off(_ce2OffOf(e) != null ? String(_ce2OffOf(e)) : null); setNCe2UseOff(!_ce2IsTop(e) && _ce2OffOf(e) != null); setNG2Px(e.g2Px != null ? String(e.g2Px) : null); setNG3Px(e.g3Px != null ? String(e.g3Px) : null); setNGCeOn(e.gCe === true); setNB2Top(e.b2TopOnly === true); if (e.kakudo === "G" && e.gCe === true) setNCeTopOn(e.ceTopPx != null);   // エントリー確度 2026-11-20
     setDetOpen(!!(e.b || e.k || (Array.isArray(e.f) && e.f.length) || e.lineCoexist === true));   // 詳細入りの保存EPは③〜⑤を自動展開＝入力済みが隠れたまま上書き保存される事故を防ぐ（案A 2026-07-10）
     setEditId(e.id); setEditAt(e.at || null); setEditDone(!!e.done);
     _kyozPrevRef.current = (e.lineCoexist === true);
@@ -5333,7 +5335,7 @@ function _EpnCalcForm(_p) {
     // 確度は基準ラインの下（2026-12-11 ユーザー指示で基準ラインをエントリー確度の上へ戻した）
     React.createElement(_EpnKakudoBox, { total: _snTotalShOf(data, date), kakudo: nKakudo, bRatio: nBRatio, ceTopPx: nCeTopPx, ce2TopPx: nCe2Top, ep: epFinal, lv: levelN, topFin: _nTopFin(nCeTopPx), top2Fin: _nTopFin(nCe2Top), ceTopOn: nCeTopOn, onCeTopOn: function(v) { setNCeTopOn(v); if (!v) setNCe2UseOff(true); },   /* ①オフにしたら②は＋〇円が初期（従来どおり）・直上VAP②にも切り替えられる 2026-12-08 */ ce2UseOff: nCe2UseOff, onCe2UseOff: setNCe2UseOff, ce2Off: nCe2Off, onCe2Off: setNCe2Off, def: _bRatioDef(data, nKakudo), data: data, save: save,
       dShares: nDShares, dDef: nKakudo === "F" ? _fShDef(data) : _dSharesDef(data), onDShares: function(v) { setNDShares(v); if (nKakudo === "F") setNBRatio(_fRatioOfSh(v)); },   // 2026-12-07 F＝株数がEP①の株数（割合も連動）
-      onKakudo: function(k) { if (_kdSplit(k) && k !== nKakudo) setNBRatio(_bRatioDef(data, k)); if (k === "F" && nKakudo !== "F") setNDShares(_fShDef(data)); if (k === "E" && nKakudo === "F") setNDShares(_dSharesDef(data)); setNKakudo(k); }, onBRatio: setNBRatio, onCeTopPx: setNCeTopPx, onCe2TopPx: setNCe2Top, gCeOn: nGCeOn, onGCeOn: function(v) { setNGCeOn(v); if (v) setNCeTopOn(true); }, g2Px: nG2Px, g3Px: nG3Px, onG2Px: setNG2Px, onG3Px: setNG3Px, g2Fin: _nTopFin(nG2Px), g3Fin: _nTopFin(nG3Px) }),
+      onKakudo: function(k) { if (_kdSplit(k) && k !== nKakudo) setNBRatio(_bRatioDef(data, k)); if (k === "F" && nKakudo !== "F") setNDShares(_fShDef(data)); if (k === "E" && nKakudo === "F") setNDShares(_dSharesDef(data)); setNKakudo(k); }, onBRatio: setNBRatio, onCeTopPx: setNCeTopPx, onCe2TopPx: setNCe2Top, gCeOn: nGCeOn, onGCeOn: function(v) { setNGCeOn(v); if (v) setNCeTopOn(true); }, g2Px: nG2Px, g3Px: nG3Px, onG2Px: setNG2Px, onG3Px: setNG3Px, g2Fin: _nTopFin(nG2Px), g3Fin: _nTopFin(nG3Px), b2Top: nB2Top, onB2Top: setNB2Top }),
     // 浮き足加算（底抜け前足−底抜けライン[=水準線nLevel]＝差額×加算率＝合計α値へ上乗せ 2026-07-21b。差額はuseEffectでnUkiValへ。旧: 浮き値の直接入力 2026-07-14f）
     showUki ? _lrow("浮き足加算（前足−ライン）", React.createElement("div", { style: { display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 6 } },
       React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" } },   // 1段目: 要/不要・浮き基本/応用 2026-07-21
@@ -5474,12 +5476,19 @@ function _EpnKakudoBox(p) {
       k === "F" ? null : React.createElement(_BRatioCtl, { value: p.bRatio, onChange: p.onBRatio, def: p.def, small: true, kd: k }),
       k === "F" ? null : React.createElement("div", { style: { color: c.fg, fontWeight: 700 } }, "①" + _lsh[0] + "株：②" + _lsh[1] + "株（合計" + _tot + "株）"),   // F の割合は EP①の株数から 2026-12-07
       React.createElement("div", null, React.createElement(_BSplitLinkBtn, { small: true, data: p.data, save: p.save, kd: k === "F" ? "F" : undefined }))) : null,
+    (k === "B" && p.onB2Top) ? React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" } },   // 2026-12-30 B+ の②の入り方（記録フォームと同じ2択）
+      React.createElement("span", { style: { color: "#0E7490", fontWeight: 800 } }, "EP②の入り方"),
+      [[false, "確定待ちor直上VAP"], [true, "直上VAPだけ"]].map(function(o) {
+        var on = !!p.b2Top === o[0];
+        return React.createElement("button", { key: String(o[0]), type: "button", onClick: function() { p.onB2Top(o[0]); }, title: o[0] ? "直上VAPの指値だけで入る（確定待ちしない）・①が入った足から次足期待度を×にした足まで待つ" : "届いた足で直上VAPに届けばその値・届かなければ確定を待って終値で判断（今までどおり）",
+          style: { padding: "0 7px", fontSize: 10, fontWeight: 800, lineHeight: 1.6, border: "1px solid #67E8F9", background: on ? "#0E7490" : "#fff", color: on ? "#fff" : "#0E7490", borderRadius: 10, cursor: "pointer" } }, o[1]);
+      })) : null,
     k === "D" ? React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 3 } },
       React.createElement(_BRatioCtl, { value: p.bRatio, onChange: p.onBRatio, def: p.def, small: true, kd: "D" }),
       React.createElement("div", { style: { color: c.fg, fontWeight: 700 } }, "①" + _lsh[0] + "株：②" + _lsh[1] + "株（合計" + _tot + "株）"),
       React.createElement("div", null, React.createElement(_BSplitLinkBtn, { small: true, data: p.data, save: p.save, kd: "D" }))) : null,
     (_kdBLike(k) || k === "C" || k === "D") ? React.createElement("div", { style: { display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" } },
-      React.createElement("span", { style: { color: "#0E7490", fontWeight: 800 } }, (_kdBLike(k) ? "EP②（確定待ちor直上VAP）" : k === "D" ? (_d2Off ? "EP①（確定待ち）" : "EP①（確定待ちor直上VAP①）") : "確定待ちor直上VAP")),
+      React.createElement("span", { style: { color: "#0E7490", fontWeight: 800 } }, (_kdBLike(k) ? (k === "B" && p.b2Top ? "EP②（直上VAP・指値）" : "EP②（確定待ちor直上VAP）") : k === "D" ? (_d2Off ? "EP①（確定待ち）" : "EP①（確定待ちor直上VAP①）") : "確定待ちor直上VAP")),
       k === "D" ? React.createElement("button", { type: "button", onClick: function() { if (p.onCeTopOn) p.onCeTopOn(_d2Off); }, title: "オフ＝EP①は確定待ちだけ・EP②はEP①の約定値＋〇円",
         style: { padding: "0 6px", fontSize: 10, fontWeight: 800, lineHeight: 1.6, border: "1px solid #67E8F9", background: _d2Off ? "#fff" : "#0E7490", color: _d2Off ? "#0E7490" : "#fff", borderRadius: 10, cursor: "pointer" } }, "直上VAP① " + (_d2Off ? "オフ" : "オン")) : null,
       _d2Off ? null : React.createElement("input", { type: "text", inputMode: "decimal", value: p.ceTopPx, placeholder: "直上VAP（株価）", onChange: function(ev) { p.onCeTopPx(_toHankakuDecimal(ev.target.value)); },
@@ -5573,7 +5582,7 @@ function _EpnKakudoCard(p) {
     var _w1 = k === "F" ? _dSharesOf(e) / 100 : w / 10;
     rTxt = k === "F" ? "①" + _lsh[0] + "株" : _r10(_w1) + ":" + _r10(10 - _w1);
     rows.push(_leg("1", "EP①", e.ep, _w1, c.fg));
-    rows.push(_leg("2", "EP②", tp != null ? _fin(tp) : null, 10 - _w1, "#0E7490", true));
+    rows.push(_leg("2", "EP②", tp != null ? _fin(tp) : null, 10 - _w1, "#0E7490", !(k === "B" && e.b2TopOnly === true && tp != null)));   // 2026-12-30 B+ で②＝直上VAPだけなら値段の1行
   } else if (k === "G") {   // 確度C＝3分割 2:3:5（①基準ライン・②直上VAP①・③直上VAP②）
     var g2 = _px(e.g2Px), g3 = _px(e.g3Px);
     rTxt = "2:3:5";
