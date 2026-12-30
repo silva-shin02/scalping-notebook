@@ -4814,6 +4814,7 @@ function _elAllCeAgg(rows) {
 var _KAKUDO = [["A", "A+", "A+ 最終天井：基準ラインに全株（1000株）を指値（確定待ちしない）"], ["E", "A−", "A− Aに近いが自信なし：A+と同じ入り方で株数を抑える"], ["B", "B+", "B+ 分割：①基準ライン（指値）＋②確定待ちor直上VAP"], ["D", "B−", "B− 自信なしの分割：①確定待ちor直上VAP①＋②直上VAP②（指値）"], ["G", "C", "C 3分割：①基準ライン200株＋②直上VAP①300株＋③直上VAP②500株（2:3:5・②③は①の足から次足期待度を×にした足まで指値）"], ["C", "旧C", "旧C（廃止）：確定待ちor直上VAPのみ＝確度確認で付け直し"], ["F", "旧F", "旧F（廃止）：B+の①株数指定版＝確度確認で付け直し"]];   // 2026-12-08 表示名を刷新（保存値は A/E/B/D のまま・3分割は保存値 G を「C」と表示・旧C/旧Fは新規に選べない）
 var _KAKUDO_COL = { G: { fg: "#0F766E", bg: "#CCFBF1", bd: "#5EEAD4" }, A: { fg: "#15803D", bg: "#DCFCE7", bd: "#86EFAC" }, B: { fg: "#C2410C", bg: "#FFEDD5", bd: "#FDBA74" }, C: { fg: "#57534E", bg: "#E7E5E4", bd: "#A8A29E" }, D: { fg: "#7E22CE", bg: "#F3E8FF", bd: "#D8B4FE" }, E: { fg: "#1D4ED8", bg: "#DBEAFE", bd: "#93C5FD" }, F: { fg: "#BE185D", bg: "#FCE7F3", bd: "#F9A8D4" } };
 function _kdSplit(k) { return k === "B" || k === "D" || k === "F"; }
+function _b2TopOnly(s) { return !!(s && s.kakudo === "B" && s.b2TopOnly === true && s.ceOn === true && !_snCloseEp(s) && _epCeTopRel(s) != null); }   // B+ の②＝直上VAPの指値だけ 2026-12-30
 function _kdBLike(k) { return k === "B" || k === "F"; }   // F＝Bの株数版（入り方はBと同じ）2026-11-25
 function _kdShares(k) { return k === "E" || k === "F"; }   // 株数で損益を出す確度   // 割合で分ける確度
 // 2026-11-25 「確定浮き足残り」＝OS1（5分足の確定足の最後の1分足・例 9:49）の確定を待ち、必ずその終値で入るシグナル（ユーザー指示）。
@@ -7565,7 +7566,12 @@ function _elSplitDef(s, alpha) {
   var m = _EL_SPLIT_CACHE ? _EL_SPLIT_CACHE.get(s) : null;
   if (m && Object.prototype.hasOwnProperty.call(m, key)) return m[key];
   var d = null, w = _bRatioOf(s) / 100;
-  if (_kdBLike(s.kakudo)) d = { kd: s.kakudo, w: w, sA: Object.assign({}, s, { ceOn: undefined }), aA: A, sC: s, aC: A };   // B の②は元の記録のまま（従来どおり・呼び出し側が _EL_BMIX_IN の中で使う）
+  if (_kdBLike(s.kakudo) && _b2TopOnly(s)) {   // 2026-12-30 B+ の②を「直上VAPの指値だけ」（ユーザー指示・確定待ちしない・Cの②③と同じく①が入った足から次足期待度を×にした足まで・①の約定値以下は入らない）
+    var sA0 = Object.assign({}, s, { ceOn: undefined }), r0 = _epResolve(sA0, A), ok0 = !!(r0 && r0.epIdx >= 0 && r0.judge === "ok"), aT = _epCeTopRel(s), le0 = false, from0 = 99;
+    if (ok0) { if (!(aT > Number(r0.px))) le0 = true; else from0 = r0.epIdx; }
+    d = { kd: s.kakudo, w: w, sA: sA0, aA: A, sC: Object.assign({}, s, { ceOn: undefined, _epFrom: from0, _epHold0: ok0 ? r0.epIdx : null, _splitPart: 2, _eqOwn2: A === _epOwnAlpha(s) }), aC: aT, topOnly: true, le1: le0 };
+  }
+  else if (_kdBLike(s.kakudo)) d = { kd: s.kakudo, w: w, sA: Object.assign({}, s, { ceOn: undefined }), aA: A, sC: s, aC: A };   // B の②は元の記録のまま（従来どおり・呼び出し側が _EL_BMIX_IN の中で使う）
   else {
     // 2026-11-22b ②＝①の約定値（r1.px）＋〇円（ce2Off）。①が入った瞬間から指値：①が直上VAP／α値で入った足はその足から、終値で入ったときは次の足から。①を持っている間だけ（_epHold0）。
     var off = _ce2OffOf(s), r1 = _epResolve(s, A), ok1 = !!(r1 && r1.epIdx >= 0 && r1.judge === "ok"), a2 = null, from = 99;
@@ -11705,6 +11711,9 @@ function EntryRecordForm(_ref_erf) {
   // 2026-11-25b 直上VAP①オンでも②を「EP①の約定値＋〇円」にできる（ユーザー指示・EP②の見出しの2択）。新規は直上VAP②（v754 ユーザー指示）・既存は保存どおり（直上VAP②が保存済みなら直上VAP②）。
   var _useStateCE2U = useState(!!(isEdit && !_ce2IsTop(initSig) && (_ce2OffOf(initSig) != null || initSig.ceTopPx == null))), fCe2UseOff = _useStateCE2U[0], setFCe2UseOff = _useStateCE2U[1];
   var _fCe2CanTop = fKakudo === "D" && !_fCloseSig;   // 2026-12-08 直上VAP①オフでも②を直上VAP②にできる（ユーザー指示）＝2択はいつも出す   // 直上VAP②を選べるとき（このときだけ2択を出す）
+  var _useStateB2T = useState(!!(isEdit && initSig.b2TopOnly === true)), fB2TopOnly = _useStateB2T[0], setFB2TopOnly = _useStateB2T[1];   // B+ の②＝直上VAPの指値だけ（新規・既存とも初期は確定待ちor直上VAP）2026-12-30
+  var _fB2Top = fKakudo === "B" && fB2TopOnly && !_fCloseSig;
+  useEffect(function() { if (_fB2Top && !fCeTopOn) setFCeTopOn(true); }, [_fB2Top, fCeTopOn]);   // 直上VAPだけのときは直上VAPを必ず使う
   var _fCe2Top = _fCe2CanTop && !fCe2UseOff;   // 2026-11-24b Dの②は直上VAP②だけ（ユーザー指示「Dは分割・EP①＝確定待ちor直上VAP①・EP②＝直上VAP②」・＋〇円方式と切替は廃止＝fCe2Mode は使わない）
   var _fCe2TopOk = fCe2TopPx !== "" && !isNaN(Number(fCe2TopPx)) && Number(fCe2TopPx) > 0;
   var _fCe2OffOk = _fCe2Top ? _fCe2TopOk : _fCe2OffOk0;   // ②が入力済みか（方式ごと）
@@ -11838,6 +11847,7 @@ function EntryRecordForm(_ref_erf) {
     kakudo: fKakudo || undefined, bRatio: _kdSplit(fKakudo) ? _fBR : undefined, dShares: _kdShares(fKakudo) ? fDShares : undefined,   // エントリー確度（保存値と同じ＝B・Dは損益を混ぜる）2026-11-20
     ce2Off: _fCe2SaveOff, ce2TopPx: _fCe2SaveTop,   // 確度Dの②＝EP①＋〇円 or 直上VAP②（保存値と同じ）2026-11-22b・2026-11-24
     g2Px: _gNum(fG2Px), g3Px: _gNum(fG3Px),   // 確度C（3分割）2026-12-08
+    b2TopOnly: _fB2Top ? true : undefined,   // B+ の②＝直上VAPだけ 2026-12-30
     ceTopPx: (fCeOn && fCeTopOn && fCeTopPx !== "" && !isNaN(Number(fCeTopPx))) ? Number(fCeTopPx) : null,   // 直上VAP（保存値と同じ）2026-10-28
     levelPrice: fLevelPrice !== "" && !isNaN(Number(fLevelPrice)) ? Number(fLevelPrice) : null,
     vapVal: (_vapMode && fVap !== "" && !isNaN(Number(fVap))) ? Number(fVap) : null, vapAdj: (_vapMode && fVap !== "" && fVapAdj && !_fCsNoAdj) ? fVapAdj : null, closeEp: _fCloseSig ? true : null,   // 直上VAP・確度Dの②のVAP補正（保存値と同じ）2026-11-22
@@ -12449,6 +12459,7 @@ function EntryRecordForm(_ref_erf) {
       ep2VapAdj: _fEp2SaveAdj, ep2RnAdj: _fEp2SaveRn,   // EP②の補正（分割）2026-11-26
       eqFill: (fEntered === true && fEqFill === false) ? false : null,   // 実エントリーでも同値では約定しなかった 2026-11-26
       g2Px: _gNum(fG2Px), g3Px: _gNum(fG3Px),   // 確度C（3分割・保存値 G）の②③の直上VAP（株価）2026-12-08
+      b2TopOnly: _fB2Top ? true : null,   // B+ の②＝直上VAPの指値だけ 2026-12-30
       ce2Off: _fCe2SaveOff, ce2TopPx: _fCe2SaveTop,   // 2026-11-24 直上VAP②（株価）方式を追加＝どちらか一方だけ保存   // 確度Dの②＝EP①の約定値より〇円上 2026-11-22b（旧 ce2TopPx＝株価は使わない）   // 確度Dの②＝さらに上の直上VAP（株価）2026-11-22   // Dの株数 2026-11-20z   // エントリー確度 A/B/C・Bの①の割合% 2026-11-20
       ceReasons: (fCeOn && (fCeReasons || []).filter(Boolean).length) ? (fCeReasons || []).filter(Boolean) : null,   // 確定待ちの理由（選択肢）2026-10-19
       ceTf: (fCeOn && _fCeTfU()) ? _fCeTfU() : null,   // 確定待ちの理由の分足（2026-11-20b 理由ごとの和）
@@ -14048,13 +14059,32 @@ function EntryRecordForm(_ref_erf) {
             var _common = _vp ? React.createElement("div", { style: _rowS }, _kdSplit(fKakudo) ? null : _vp.adj, _kdSplit(fKakudo) ? null : _vp.rn, _vp.ana) : null;   // 2026-11-26 分割は補正をEP①・EP②の箱へ（VAP分析だけ上）
             var _adj1Row = (_vp && _kdSplit(fKakudo)) ? React.createElement("div", { style: _rowS }, _vp.adj, _vp.rn) : null;   // EP①の補正（VAP補正・RN補正）   // 2026-11-20f VAP分析は補正の右に横並び
             var _vapRow = (_vp && fKakudo !== "C" && fKakudo !== "D") ? React.createElement("div", { style: { display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 5 } }, _vp.ep) : null;   // 2026-11-20z2 VAP値は _lvRow へ（基準ラインの右）・最終EPは下   // 2026-11-20k 最終EPはVAP値の下
+            var _b2Seg = (fKakudo === "B" && fCeOn && !_fCloseSig) ? React.createElement("span", { style: { display: "inline-flex", border: "1px solid #67E8F9", borderRadius: 6, overflow: "hidden" } },   // 2026-12-30 B+ の②の入り方（ユーザー指示「EP②をそのラインでしかエントリーしない」）
+              [[false, "確定待ちor直上VAP", "届いた足で直上VAPに届けばその値・届かなければ確定を待って終値で判断（今までどおり）"], [true, "直上VAPだけ", "直上VAPの指値だけで入る（確定待ちしない）・①が入った足から次足期待度を×にした足まで待つ・同値は約定に数えない・届かなければ②は0円"]].map(function(o) {
+                var on = !!fB2TopOnly === o[0];
+                return React.createElement("button", { key: String(o[0]), type: "button", title: o[2], onClick: function() { setFB2TopOnly(o[0]); if (o[0]) setFCeTopOn(true); },
+                  style: { padding: "1px 8px", fontSize: 10.5, fontWeight: 800, border: "none", cursor: "pointer", background: on ? "#0E7490" : "#fff", color: on ? "#fff" : "#0E7490", minHeight: IS_TOUCH ? 28 : 20 } }, o[1]);
+              })) : null;
+            var _b2Res = null;   // 直上VAPだけのときの②の結果
+            if (_fB2Top && _fVSig && !isNaN(_fAlpha)) {
+              var _sdB2 = _elSplitDef(_fVSig, _fAlpha);
+              if (_sdB2 && _sdB2.topOnly) {
+                var _rB2 = _epResolve(_sdB2.sC, _sdB2.aC), _okB2 = !!(_rB2 && _rB2.epIdx >= 0 && _rB2.judge === "ok"), _r1B2 = _epResolve(_sdB2.sA, _sdB2.aA), _ok1B2 = !!(_r1B2 && _r1B2.epIdx >= 0 && _r1B2.judge === "ok");
+                _b2Res = [
+                  React.createElement("span", { key: "px", style: { fontSize: 11, color: "#1D4ED8", fontWeight: 700, whiteSpace: "nowrap" } }, "→ 最終EP② ",
+                    React.createElement("span", { style: { fontSize: 13, fontWeight: 800, color: "#1E3A8A", fontVariantNumeric: "tabular-nums" } }, _pxTxt(_sdB2.aC)), "円"),
+                  React.createElement("span", { key: "rs", style: { fontSize: 10.5, fontWeight: 700, color: _okB2 ? "#0E7490" : "#B91C1C", whiteSpace: "nowrap" } },
+                    _okB2 ? "OS" + (_rB2.epIdx + 1) + "で約定" : _sdB2.le1 ? "①の約定値以下なので入らず（0円）" : !_ok1B2 ? "未達（①が入らないので0円）" : "届かず（②は未エントリー＝0円）")];
+              }
+            }
             var _ceRow = function(num) {   // 2026-11-20k 1段目＝名前＋直上VAPオンオフ／2段目＝直上VAP入力（＋OS時刻）／3段目＝最終EP②・基準ライン+〇円
               var _r = { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" };
+              var _tOnly = num && _fB2Top;
               return React.createElement("div", { style: { display: "flex", flexDirection: "column", gap: 5 } },
-                React.createElement("div", { style: _r }, React.createElement("span", { style: { fontWeight: 800, color: "#0E7490" } }, num ? "EP②（確定待ちor直上VAP）" : (_fCloseSig ? "OS1の確定待ち（終値で入る）" : "確定待ちor直上VAP")), _fCloseSig ? null : _topP[0], _fCloseSig ? null : _cwLine),
-                (_topP[1] || _topP[2]) ? React.createElement("div", { style: _r }, _topP[1], _topP[2]) : null,
+                React.createElement("div", { style: _r }, React.createElement("span", { style: { fontWeight: 800, color: "#0E7490" } }, num ? (_tOnly ? "EP②（直上VAP・指値）" : "EP②（確定待ちor直上VAP）") : (_fCloseSig ? "OS1の確定待ち（終値で入る）" : "確定待ちor直上VAP")), num ? _b2Seg : null, (_fCloseSig || _tOnly) ? null : _topP[0], (_fCloseSig || _tOnly) ? null : _cwLine),
+                (_topP[1] || (!_tOnly && _topP[2])) ? React.createElement("div", { style: _r }, _topP[1], _tOnly ? null : _topP[2]) : null,
                 (num && fCeTopOn && fCeTopPx !== "") ? _ep2AdjEl(fCeTopPx) : null,   // 2026-11-26 EP②の補正
-                _topP[3] ? React.createElement("div", { style: _r }, _topP[3]) : null); };
+                _tOnly ? (_b2Res ? React.createElement("div", { style: _r }, _b2Res) : null) : _topP[3] ? React.createElement("div", { style: _r }, _topP[3]) : null); };
             var _boxS = function(bd, bg) { return { padding: "6px 8px", border: "1px solid " + bd, background: bg, borderRadius: 7, display: "flex", flexDirection: "column", gap: 6 }; };
             // 2026-11-20i 確定待ちの理由はEP②（Cは確定待ちの箱）の中へ・名前は「Bにした理由」「Cにした理由」（ユーザー指示）
           var _reasonEl = fCeOn ? React.createElement("div", { style: { padding: "5px 8px", border: "1px solid #A5F3FC", background: "#F0FDFF", borderRadius: 7, alignSelf: "stretch", boxSizing: "border-box" } },
