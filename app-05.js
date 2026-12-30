@@ -10822,6 +10822,7 @@ function EntryRecordForm(_ref_erf) {
     fHoldHighVal = _useStateHHVA[0], setFHoldHighVal = _useStateHHVA[1];
   // H1/H2期待度state（holdExp/hold2Exp）は廃止 2026-07-06＝次足期待度fNxs（足固定・OS state群の直後）に統一。表示・保存用のfHoldExp/fHold2Expは_epFormState直後に現在EP位置から導出。
 
+  var _useStateHxP = useState((initSig.holdProfitN && typeof initSig.holdProfitN === "object") ? initSig.holdProfitN : {}), fHxProfit = _useStateHxP[0], setFHxProfit = _useStateHxP[1];   // 2026-12-30 H3以降の損益変化 {段:値}（ユーザー指示）
   // === Hold2（H2）state — Hold1と同一構成 ===
   var _useStateH2HP = useState(initSig.hold2Profit || null),
     _useStateH2HPA = _slicedToArray(_useStateH2HP, 2),
@@ -11916,8 +11917,39 @@ function EntryRecordForm(_ref_erf) {
     style: { display: "inline-block", padding: "5px 14px", fontSize: 13, fontWeight: 700,
       color: "#B45309", background: "#FEF3C7", borderRadius: 6, border: "1px solid #FCD34D" }
   }, "次足期待度×のため非表示");
+  // 2026-12-30 H3以降（ユーザー指示「4本以上ホールドしても表示されない」）：持っている足（EP足から次足期待度が○△の間・×の足も含む）だけ、結果損益と損益変化（1つ前の段と比べる）を出す。OS5まで。
+  var _fHx = (function() {
+    var out = [];
+    if (!isV2Form || !_epFormState || _epFormState.epIdx < 0 || _fMiss || _fHideHold || _fAlpha == null || isNaN(_fAlpha)) return out;
+    var e = _epFormState.epIdx;
+    for (var n = 3; e + n <= 4; n++) {
+      var held = true;
+      for (var j = e; j < e + n; j++) { var x = _epNextExpAt(_fVSig, j); if (x !== "○" && x !== "△") { held = false; break; } }
+      if (!held) break;
+      var v = _elDynHoldAt(_fVSig, _fAlpha, _fCutLine, n), pv = _elDynHoldAt(_fVSig, _fAlpha, _fCutLine, n - 1);
+      var sp = (_kdSplit(fKakudo) || fKakudo === "G") ? _elBSplitStage(_fVSig, _fAlpha, _fCutLine, n) : null;
+      out.push({ n: n, os: e + n + 1, v: v, pv: pv, sp: sp, x: _epNextExpAt(_fVSig, e + n) === "×" });
+    }
+    return out;
+  })();
+  var _hxCmp = function(base, hold) {   // H2と同じ比べ方（1つ前の段の結果損益と比べる）
+    if (hold == null) return null;
+    base = base || 0;
+    if (base === 0) return hold > 0 ? "yes" : hold < 0 ? "no" : "none";
+    if (hold === 0) return base < 0 ? "yes" : "mid";
+    if (base > 0 && hold > 0) return hold > base ? "yes" : hold < base ? "mid" : "none";
+    return hold > 0 ? "yes" : "no";
+  };
+  var _fHxSig = _fHx.map(function(h) { return h.n + ":" + h.v + ":" + h.pv + ":" + (h.x ? 1 : 0); }).join("|");
+  var _fHxSigRef = useRef(null);
+  useEffect(function() {
+    if (_fHxSigRef.current === null && isEdit) { _fHxSigRef.current = _fHxSig; return; }   // 既存の記録を開いたときは保存した損益変化のまま
+    _fHxSigRef.current = _fHxSig;
+    var o = {};
+    _fHx.forEach(function(h) { o[h.n] = h.x ? "withdraw" : _hxCmp(h.pv, h.v); });
+    setFHxProfit(o);
+  }, [_fHxSig]);
 
-  
   useEffect(function() {
     if (!fEntered) return;
     var inV = parseFloat(fPriceIn);
@@ -12548,6 +12580,7 @@ function EntryRecordForm(_ref_erf) {
       holdExp: fHoldExp || null,
       hold2Exp: fHold2Exp || null,
       hold2Profit: fHold2Profit || null,
+      holdProfitN: (function() { var o = {}, any = false; _fHx.forEach(function(h) { if (fHxProfit[h.n]) { o[h.n] = fHxProfit[h.n]; any = true; } }); return any ? o : null; })(),   // H3以降の損益変化 2026-12-30
       hold2OsConf: fHold2OsConf,
       hold2WidthSign: fHold2WidthSign || null,
       hold2Width: fHold2WidthVal !== "" ? Number(fHold2WidthVal) : null,
@@ -12623,6 +12656,31 @@ function EntryRecordForm(_ref_erf) {
   };
   var L = { display: "flex", flexDirection: "column", gap: 4, fontSize: 12, color: "#666", fontWeight: 600 };
   var SH_ = { fontSize: 11, color: "#999", fontWeight: 700, letterSpacing: 1, marginTop: 14, marginBottom: 6, textTransform: "uppercase" };
+  var _fHxPanel = function(h) {   // H3以降の欄（H2と同じ見た目）2026-12-30
+    var sg = h.v == null ? null : h.v > 0 ? "+" : h.v < 0 ? "-" : null, cur = fHxProfit[h.n] || null;
+    return React.createElement("div", { key: "hx" + h.n, style: { flex: "1 1 0", minWidth: 210, display: "flex", flexDirection: "column" } },
+      React.createElement("div", { style: Object.assign({}, SH_, { display: "flex", alignItems: "center", gap: 8 }) }, "H" + "０１２３４５６７８９".charAt(h.n) + "（＝OS" + h.os + "）"),
+      React.createElement("div", { style: { flex: 1, marginBottom: 0, padding: "8px 10px", borderRadius: 6, background: "#F4F6F8", border: "1px solid " + (h.x ? "#e3c9c9" : "#cfe0d2") } },
+        React.createElement("div", { style: { display: "flex", alignItems: "flex-start", gap: 12, flexWrap: "wrap" } },
+          React.createElement("div", null,
+            React.createElement("div", { style: { fontSize: 11, color: "#666", fontWeight: 600, marginBottom: 4 } }, "結果損益", React.createElement("span", { style: { fontSize: 10, color: "#aaa", marginLeft: 4, fontWeight: 400 } }, _fKLbl)),
+            h.sp ? _elBSumNode(h.sp, "hissan", true) : React.createElement("span", { style: {
+              display: "inline-block", padding: "5px 14px", fontSize: 14, fontWeight: 800,
+              color: sg === "+" ? "#C0392B" : sg === "-" ? "#1E8449" : "#555",
+              background: sg === "+" ? "#FCEBEB" : sg === "-" ? "#EAF3DE" : "#f5f5f5",
+              borderRadius: 6, border: "1px solid " + (sg === "+" ? "#F5B7B1" : sg === "-" ? "#A9DFBF" : "#ddd"), minWidth: 80, textAlign: "right" } },
+              h.v == null ? "—" : h.v === 0 ? "0円" : (h.v < 0 ? "−" : "+") + Math.abs(h.v).toLocaleString() + "円")),
+          React.createElement("div", null,
+            React.createElement("div", { style: { fontSize: 11, color: "#666", fontWeight: 600, marginBottom: 4 } }, "損益変化", React.createElement("span", { style: { fontSize: 10, color: "#aaa", marginLeft: 4, fontWeight: 400 } }, "（H" + "０１２３４５６７８９".charAt(h.n - 1) + "比）")),
+            React.createElement("div", { style: { display: "flex", flexWrap: "wrap", gap: 5 } },
+              [["○ 利益+", "yes", "#922B21", "#F7C1C1"], ["△ 利益-", "mid", "#C0392B", "#FCEBEB"], ["ー 変化なし", "none", "#6B7280", "#F3F4F6"], ["× 損失", "no", "#1E8449", "#EAF3DE"], ["未達", "miss", "#7C3AED", "#F5F3FF"], ["撤退", "withdraw", "#6B7280", "#F3F4F6"]].map(function(kv) {
+                var on = cur === kv[1];
+                return React.createElement("button", { key: kv[1], type: "button",
+                  onClick: function() { setFHxProfit(function(prev) { var o = Object.assign({}, prev); if (on) delete o[h.n]; else o[h.n] = kv[1]; return o; }); },
+                  style: { width: 66, boxSizing: "border-box", textAlign: "center", whiteSpace: "nowrap", padding: "4px 3px", fontSize: 11, fontWeight: 700, borderRadius: 5, cursor: "pointer",
+                    border: on ? "1.5px solid " + kv[2] : "1px solid #ddd", background: on ? kv[3] : "#fff", color: on ? kv[2] : "#aaa" } }, kv[0]);
+              }))))));
+  };
 
   // 2026-11-20b VAP値の欄（VAP値・補正・RN補正・→予定EP・VAP分析）とVAPメモは、VAPの日（8/20以降）は OS欄のエントリー確度の下へ（Bは①の中）＝ユーザー要望。
   var _vapInOs = _vapMode && isV2Form;
@@ -14507,7 +14565,7 @@ function EntryRecordForm(_ref_erf) {
             )
           )
         )
-      ))),   // Hold2メモ欄は撤去 2026-11-20q／横並びの行を閉じる
+      )), _fHx.map(_fHxPanel)),   // Hold2メモ欄は撤去 2026-11-20q／横並びの行を閉じる・H3以降 2026-12-30
 
 
       React.createElement("div", { style: Object.assign({}, SH_, { display: "flex", alignItems: "center", gap: 6 }) }, "実エントリー",
